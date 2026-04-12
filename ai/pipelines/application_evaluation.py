@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from ai.agents.orchestrator.gemini_orchestrator import GeminiOrchestratorError, evaluate_with_gemini
+from ai.adk.orchestrators.candidate_evaluation_orchestrator import ADKOrchestratorError, evaluate_with_adk
 from ai.models.recruitment import CandidateApplicationPayload, CandidateEvaluationResult, EvaluatedProject
 from ai.prompts.recruitment.candidate_evaluation import build_candidate_evaluation_prompt
 
@@ -154,6 +154,6 @@ def _fallback_evaluation(payload: CandidateApplicationPayload) -> CandidateEvalu
 def evaluate_candidate_application(payload: CandidateApplicationPayload) -> CandidateEvaluationResult:
     prompt = build_candidate_evaluation_prompt(payload)
     try:
-        return evaluate_with_gemini(prompt)
-    except GeminiOrchestratorError:
+        return evaluate_with_adk(prompt)
+    except ADKOrchestratorError:
         return _fallback_evaluation(payload)

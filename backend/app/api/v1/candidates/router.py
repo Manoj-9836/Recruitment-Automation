@@ -1,10 +1,10 @@
 from fastapi import APIRouter
 from fastapi import Depends
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.models.recruitment import CandidateModel
+from app.db.models.recruitment import CandidateModel, InterviewMeetingModel, RoundScoreModel
 from app.db.session import get_db_session
 from app.schemas.recruitment import (
     CandidateAuthorizationRequest,
@@ -78,44 +78,95 @@ async def authorize_candidate(
             candidateId=payload.candidateId,
         )
 
-    # Generate password
-    password = generate_password()
-    password_hash = hash_password(password)
+    email_matches = (
+        await db.scalars(
+            select(CandidateModel).where(CandidateModel.email == candidate.email)
+        )
+    ).all()
+
+    existing_password_hash = next(
+        (item.password_hash for item in email_matches if item.password_hash),
+        None,
+    )
+
+    password: str | None = None
+    password_hash: str
+    send_email = False
+
+    if existing_password_hash:
+        password_hash = existing_password_hash
+    else:
+        password = generate_password()
+        password_hash = hash_password(password)
+        send_email = True
+
+    # Reuse the same password hash and unlock state for every application tied to this email.
+    await db.execute(
+        update(CandidateModel)
+        .where(CandidateModel.email == candidate.email)
+        .values(
+            password_hash=password_hash,
+            status="selected",
+            authorization_status="authorized",
+        )
+    )
 
     # Update candidate with authorization
     candidate.authorization_status = "authorized"
     candidate.password_hash = password_hash
 
+    # Use SMTP settings saved from the HR control center when provided.
+    smtp_server = payload.smtpHost or settings.smtp_server
+    smtp_port = payload.smtpPort or settings.smtp_port
+    smtp_auth_username = payload.smtpUsername or settings.smtp_sender_email
+    smtp_password = payload.smtpPassword or settings.smtp_sender_password
+    smtp_from_address = payload.smtpFromAddress or settings.smtp_sender_email
+
     # Send email
     email_service = EmailService(
-        smtp_server=settings.smtp_server,
-        smtp_port=settings.smtp_port,
-        sender_email=settings.smtp_sender_email,
-        sender_password=settings.smtp_sender_password,
+        smtp_server=smtp_server,
+        smtp_port=smtp_port,
+        sender_email=smtp_from_address,
+        sender_password=smtp_password,
+        auth_username=smtp_auth_username,
     )
 
-    email_sent = email_service.send_authorization_email(
-        recipient_email=candidate.email,
-        candidate_name=candidate.candidate_name,
-        username=candidate.email,
-        password=password,
-        job_title=candidate.job_role,
-        portal_url=settings.candidate_portal_url,
-    )
-
-    if not email_sent:
-        return CandidateAuthorizationResponse(
-            success=False,
-            message="Failed to send authorization email. Check SMTP configuration.",
-            candidateId=payload.candidateId,
-            email=candidate.email,
+    if send_email and password is not None:
+        email_sent = email_service.send_authorization_email(
+            recipient_email=candidate.email,
+            candidate_name=candidate.candidate_name,
+            username=candidate.email,
+            password=password,
+            job_title=candidate.job_role,
+            portal_url=settings.candidate_portal_url,
         )
 
+        if not email_sent:
+            return CandidateAuthorizationResponse(
+                success=False,
+                message="Failed to send authorization email. Check SMTP configuration.",
+                candidateId=payload.candidateId,
+                email=candidate.email,
+            )
+
+    # Update authorization status to credentials_sent after successful email delivery.
+    # All applications that share the same email should now be unlocked in the portal.
+    await db.execute(
+        update(CandidateModel)
+        .where(CandidateModel.email == candidate.email)
+        .values(authorization_status="credentials_sent", status="selected")
+    )
+    candidate.authorization_status = "credentials_sent"
+    candidate.status = "selected"
     await db.commit()
 
     return CandidateAuthorizationResponse(
         success=True,
-        message=f"Authorization email sent to {candidate.email}",
+        message=(
+            f"Authorization email sent to {candidate.email}"
+            if send_email
+            else f"Existing portal credentials reused for {candidate.email}"
+        ),
         candidateId=payload.candidateId,
         email=candidate.email,
         password=password,
@@ -127,6 +178,14 @@ async def delete_candidate(candidate_id: str, db: AsyncSession = Depends(get_db_
     item = await db.scalar(select(CandidateModel).where(CandidateModel.id == candidate_id))
     if item is None:
         return {"deleted": False, "candidateId": candidate_id}
+
+    # Remove dependent records explicitly since no DB-level FK cascade is configured.
+    await db.execute(
+        delete(RoundScoreModel).where(RoundScoreModel.candidate_id == candidate_id)
+    )
+    await db.execute(
+        delete(InterviewMeetingModel).where(InterviewMeetingModel.candidate_id == candidate_id)
+    )
 
     await db.delete(item)
     await db.commit()

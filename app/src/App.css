@@ -52,10 +52,11 @@ html {
 .modal-scroll {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
+  scrollbar-gutter: stable;
 }
 
 .modal-scroll::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 
 .modal-scroll::-webkit-scrollbar-track {
@@ -71,6 +72,27 @@ html {
 
 .modal-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #94a3b8;
+}
+
+/* ATS slider in create-job modal */
+.job-ats-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid #1a3a4a;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.job-ats-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid #1a3a4a;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 /* Force native date picker icon to black for application form */
@@ -95,4 +117,62 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Uiverse-style toggle for HR settings automation rules */
+.hr-settings-switch {
+  --secondary-container: #3a4b39;
+  --primary: #84da89;
+  font-size: 17px;
+  position: relative;
+  display: inline-block;
+  width: 3.7em;
+  height: 1.8em;
+}
+
+.hr-settings-switch input {
+  display: none;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.hr-settings-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #313033;
+  transition: 0.2s;
+  border-radius: 30px;
+}
+
+.hr-settings-slider:before {
+  position: absolute;
+  content: "";
+  height: 1.4em;
+  width: 1.4em;
+  border-radius: 20px;
+  left: 0.2em;
+  bottom: 0.2em;
+  background-color: #aeaaae;
+  transition: 0.4s;
+}
+
+.hr-settings-switch input:checked + .hr-settings-slider::before {
+  background-color: var(--primary);
+}
+
+.hr-settings-switch input:checked + .hr-settings-slider {
+  background-color: var(--secondary-container);
+}
+
+.hr-settings-switch input:focus + .hr-settings-slider {
+  box-shadow: 0 0 1px var(--secondary-container);
+}
+
+.hr-settings-switch input:checked + .hr-settings-slider:before {
+  transform: translateX(1.9em);
 }

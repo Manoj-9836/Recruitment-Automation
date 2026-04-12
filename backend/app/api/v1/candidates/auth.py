@@ -17,26 +17,30 @@ async def candidate_login(
     db: AsyncSession = Depends(get_db_session),
 ) -> TokenResponse:
     """Authenticate a candidate and return JWT tokens."""
-    # Fetch candidate by email
-    candidate = await db.scalar(
-        select(CandidateModel).where(CandidateModel.email == username)
-    )
+    candidates = (
+        await db.scalars(
+            select(CandidateModel).where(CandidateModel.email == username)
+        )
+    ).all()
 
-    if not candidate:
+    if not candidates:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         )
 
-    # Check if candidate is authorized
-    if candidate.authorization_status not in ["authorized", "portal_accessed"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Candidate account not yet authorized. Please wait for HR to authorize your application.",
-        )
+    candidate = next(
+        (
+            item
+            for item in candidates
+            if item.password_hash
+            and item.authorization_status in ["authorized", "credentials_sent", "portal_accessed"]
+            and verify_password(password, item.password_hash)
+        ),
+        None,
+    )
 
-    # Verify password
-    if not candidate.password_hash or not verify_password(password, candidate.password_hash):
+    if not candidate:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
@@ -95,7 +99,8 @@ async def verify_candidate(
         )
 
     return {
-        "authorized": candidate.authorization_status in ["authorized", "portal_accessed"],
+        "authorized": candidate.authorization_status
+        in ["authorized", "credentials_sent", "portal_accessed"],
         "candidateId": candidate.id,
         "candidateName": candidate.candidate_name,
         "email": candidate.email,
@@ -106,8 +111,9 @@ async def verify_candidate(
 @router.post("/candidate/validate")
 async def validate_candidate_token(
     token: str,
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict:
-    """Quick token validation without database lookup."""
+    """Validate token and ensure candidate still exists and is authorized."""
     token_manager = get_token_manager()
     payload = token_manager.verify_token(token)
 
@@ -117,9 +123,25 @@ async def validate_candidate_token(
             detail="Invalid or expired token",
         )
 
+    candidate = await db.scalar(
+        select(CandidateModel).where(CandidateModel.id == payload.candidate_id)
+    )
+
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found",
+        )
+
+    if candidate.authorization_status not in ["authorized", "credentials_sent", "portal_accessed"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Candidate is not authorized to access the portal",
+        )
+
     return {
         "valid": True,
-        "candidateId": payload.candidate_id,
-        "email": payload.email,
+        "candidateId": candidate.id,
+        "email": candidate.email,
         "expiresAt": payload.exp.isoformat() if payload.exp else None,
     }

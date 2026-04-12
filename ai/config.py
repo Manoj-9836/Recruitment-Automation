@@ -28,11 +28,23 @@ def load_ai_environment() -> None:
     _load_env_file(ai_root / ".env")
 
 
-def get_gemini_model() -> str:
+def get_adk_model() -> str:
     load_ai_environment()
-    return os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    return os.getenv("ADK_MODEL", os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
+
+
+def get_google_api_key() -> str:
+    load_ai_environment()
+    key = (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+    if key and "GOOGLE_API_KEY" not in os.environ:
+        os.environ["GOOGLE_API_KEY"] = key
+    return key
+
+
+def get_gemini_model() -> str:
+    return get_adk_model()
 
 
 def get_gemini_api_key() -> str:
-    load_ai_environment()
-    return os.getenv("GEMINI_API_KEY", "").strip()
+    return get_google_api_key()
+

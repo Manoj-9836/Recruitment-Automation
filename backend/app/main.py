@@ -62,6 +62,13 @@ def create_app() -> FastAPI:
     @app.on_event("startup")
     async def startup_event() -> None:
         await init_database()
+        from app.core.queue import start_workers
+        start_workers()
+
+    @app.on_event("shutdown")
+    async def shutdown_event() -> None:
+        from app.core.queue import stop_workers
+        await stop_workers()
 
     return app
 

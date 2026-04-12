@@ -333,8 +333,17 @@ export default function JobApplicationForm({ applySlug }: JobApplicationFormProp
       setIsSubmitted(true);
       toast.success("Application submitted successfully.");
       clearFormAfterSubmit();
-    } catch {
-      toast.error("Unable to submit application right now.");
+    } catch (error) {
+      const detail =
+        typeof error === "object" &&
+        error !== null &&
+        "response" in error &&
+        typeof (error as { response?: { data?: { detail?: string } } }).response?.data
+          ?.detail === "string"
+          ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined;
+
+      toast.error(detail || "Unable to submit application right now.");
     } finally {
       setSubmitting(false);
     }

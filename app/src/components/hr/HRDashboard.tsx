@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-toastify";
@@ -6,7 +6,7 @@ import {
   AlertCircle,
   Briefcase,
   Calendar,
-  ChevronRight,
+  Clock3,
   CheckCircle2,
   FileDown,
   Github,
@@ -15,12 +15,15 @@ import {
   Linkedin,
   ListChecks,
   LogOut,
+  Loader2,
   Pencil,
   Plus,
   Search,
   Settings,
+  SlidersHorizontal,
   ShieldCheck,
   Trash2,
+  Upload,
   UserCircle2,
   Video,
   RefreshCw,
@@ -55,24 +58,42 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
+  completeInterviewMeeting,
   createJob,
   deleteCandidate,
   deleteJob,
+  fetchCandidateInterviews,
   saveCandidates,
   updateJob,
   authorizeCandidateForTest,
+  getZoomAuthorizationUrl,
+  getGoogleCalendarAuthorizationUrl,
+  fetchInterviews,
+  getMeetingResumeQuestions,
+  reportInterviewWarning,
+  saveInterviewAnalytics,
+  scheduleInterview,
+  startInterviewMeeting,
+  updateInterview,
+  deleteInterview,
+  getJobRoundScores,
+  deleteRoundScore,
+  resetCandidateResults,
 } from "@/lib/api";
-import type { JobPosting, ResumeCandidate } from "@/types/recruitment";
+import type { InterviewMeeting, JobPosting, ResumeCandidate } from "@/types/recruitment";
+import PortalInterviewRoom from "@/components/common/PortalInterviewRoom";
 
 type HRDashboardProps = {
   resumes: ResumeCandidate[];
@@ -82,7 +103,7 @@ type HRDashboardProps = {
   onRefresh: () => Promise<void>;
   onLogout: () => void;
 };
-
+type InterviewRound = string | { name?: string };
 /* ─── colour tokens (60 / 30 / 10 rule) ──────────────────────────────────────
    60 % → white  #FFFFFF  – main surfaces, cards, modal right panel
    30 % → light blue-grey  #E5EDF1  – sidebar bg tint, section headers, rows
@@ -97,7 +118,7 @@ export default function HRDashboard({
   onRefresh,
   onLogout,
 }: HRDashboardProps) {
-  type CandidateStatusFilter = "all" | ResumeCandidate["status"];
+  type CandidateStatusFilter = ResumeCandidate["status"];
   type CandidateSort = "newest" | "oldest" | "best_match" | "highest_ats";
 
   const [activeResume, setActiveResume] = useState<ResumeCandidate | null>(null);
@@ -105,42 +126,122 @@ export default function HRDashboard({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [lowAtsPromptDismissed, setLowAtsPromptDismissed] = useState(false);
   const [activeMenu, setActiveMenu] = useState<
-    "dashboard" | "job-postings" | "settings"
+    "dashboard" | "job-postings" | "my-meetings" | "settings"
   >("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [statusFilter, setStatusFilter] =
-    useState<CandidateStatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<CandidateStatusFilter[]>([
+    "pending",
+    "selected",
+    "interview_completed",
+    "rejected",
+  ]);
   const [sortOption, setSortOption] = useState<CandidateSort>("newest");
-  const [locationFilter, setLocationFilter] = useState<
-    "all" | "remote" | "onsite"
-  >("all");
-  const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
   const [jobModalMode, setJobModalMode] = useState<"create" | "edit">("create");
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [jobTitle, setJobTitle] = useState("");
-  const [jobAts, setJobAts] = useState("85");
+  const [jobDepartment, setJobDepartment] = useState("Engineering");
+  const [jobLocation, setJobLocation] = useState("Remote");
+  const [jobWorkType, setJobWorkType] = useState("Full-time");
+  const [jobExperienceMin, setJobExperienceMin] = useState("");
+  const [jobExperienceMax, setJobExperienceMax] = useState("");
+  const [jobSalaryCurrency, setJobSalaryCurrency] = useState("USD");
+  const [jobSalaryMin, setJobSalaryMin] = useState("");
+  const [jobSalaryMax, setJobSalaryMax] = useState("");
+  const [jobApplicationDeadline, setJobApplicationDeadline] = useState("");
+  const [jobAts, setJobAts] = useState(85);
+  const [jobInterviewRounds, setJobInterviewRounds] = useState<string[]>([
+    "Aptitude Round",
+    "Verbal Round",
+    "Reasoning / Mental Ability",
+    "Technical Round (MCQ)",
+    "Coding Round"
+  ]);
   const [jobFile, setJobFile] = useState<File | null>(null);
   const [jobFileName, setJobFileName] = useState("");
+  const [jobBulkFiles, setJobBulkFiles] = useState<File[]>([]);
+  const [jobUploadState, setJobUploadState] = useState<
+    "idle" | "uploading" | "success"
+  >("idle");
+  const [jobUploadProgress, setJobUploadProgress] = useState(0);
+  const [isJobDropzoneActive, setIsJobDropzoneActive] = useState(false);
+  const [candidatesPage, setCandidatesPage] = useState(1);
+  const [jobsPage, setJobsPage] = useState(1);
   const [isSavingJob, setIsSavingJob] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeModalTab, setActiveModalTab] = useState<
-    "overview" | "skills" | "projects"
+    "overview" | "skills" | "projects" | "results"
   >("overview");
+  const [credentialEmail, setCredentialEmail] = useState("hr@hireos.com");
+  const [isCredentialsModalOpen, setIsCredentialsModalOpen] = useState(false);
+  const [credentialDraftEmail, setCredentialDraftEmail] = useState("hr@hireos.com");
+  const [credentialDraftCurrentPassword, setCredentialDraftCurrentPassword] = useState("");
+  const [credentialDraftNewPassword, setCredentialDraftNewPassword] = useState("");
+  const [credentialDraftConfirmPassword, setCredentialDraftConfirmPassword] = useState("");
+  const [isSavingCredentials, setIsSavingCredentials] = useState(false);
+  const [atsThresholdSetting, setAtsThresholdSetting] = useState(ATS_THRESHOLD);
+  const [autoRejectEnabled, setAutoRejectEnabled] = useState(true);
+  const [autoShortlistEnabled, setAutoShortlistEnabled] = useState(true);
+  const [zoomConnected, setZoomConnected] = useState(false);
+  const [zoomAccountEmail, setZoomAccountEmail] = useState("hr@hireos.com");
+  const [googleCalendarConnected, setGoogleCalendarConnected] = useState(false);
+  const [googleCalendarAccountEmail, setGoogleCalendarAccountEmail] = useState("hr@hireos.com");
+  const [isZoomConnecting, setIsZoomConnecting] = useState(false);
+  const [isGoogleCalendarConnecting, setIsGoogleCalendarConnecting] = useState(false);
+  const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
+  const [smtpPort, setSmtpPort] = useState("587");
+  const [smtpUsername, setSmtpUsername] = useState("hr@hireos.com");
+  const [smtpPassword, setSmtpPassword] = useState("");
+  const [smtpFromAddress, setSmtpFromAddress] = useState("hr@hireos.com");
+  const [isSmtpModalOpen, setIsSmtpModalOpen] = useState(false);
+  const [smtpDraftHost, setSmtpDraftHost] = useState("smtp.gmail.com");
+  const [smtpDraftPort, setSmtpDraftPort] = useState("587");
+  const [smtpDraftUsername, setSmtpDraftUsername] = useState("hr@hireos.com");
+  const [smtpDraftPassword, setSmtpDraftPassword] = useState("");
+  const [smtpDraftFromAddress, setSmtpDraftFromAddress] = useState("hr@hireos.com");
+  const [defaultInterviewDuration, setDefaultInterviewDuration] = useState("30");
+  const [interviewBufferTime, setInterviewBufferTime] = useState("5");
+  const [companyTimezone, setCompanyTimezone] = useState("UTC");
+  const [isControlCenterHydrated, setIsControlCenterHydrated] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isAuthorizingCandidate, setIsAuthorizingCandidate] = useState(false);
   const [authorizationCandidateId, setAuthorizationCandidateId] = useState<string | null>(null);
+  const [meetings, setMeetings] = useState<InterviewMeeting[]>([]);
+  const [meetingsLoading, setMeetingsLoading] = useState(false);
+  const [isSchedulingInterview, setIsSchedulingInterview] = useState(false);
+  const [meetingEditOpen, setMeetingEditOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<InterviewMeeting | null>(null);
+  const [editStartLocal, setEditStartLocal] = useState("");
+  const [editEndLocal, setEditEndLocal] = useState("");
+  const [editTz, setEditTz] = useState("UTC");
+  const [isSavingMeetingEdit, setIsSavingMeetingEdit] = useState(false);
+  const [deletingMeetingId, setDeletingMeetingId] = useState<string | null>(null);
+  const [activePortalMeeting, setActivePortalMeeting] = useState<InterviewMeeting | null>(null);
+  const [portalTalkingPoints, setPortalTalkingPoints] = useState<string[]>([]);
+  const [openingPortalMeetingId, setOpeningPortalMeetingId] = useState<string | null>(null);
+  const jobFileInputRef = useRef<HTMLInputElement | null>(null);
+  const jobBulkFileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadTimerRef = useRef<number | null>(null);
+  const autoCredentialInFlightRef = useRef<Set<string>>(new Set());
+  const autoCredentialAttemptedRef = useRef<Set<string>>(new Set());
+
+  // Round scores state for displaying in candidate modal
+  const [candidateRoundScores, setCandidateRoundScores] = useState<import("@/lib/api").RoundScore[]>([]);
+  const [isLoadingRoundScores, setIsLoadingRoundScores] = useState(false);
+  const [candidateInterviewMeetings, setCandidateInterviewMeetings] = useState<InterviewMeeting[]>([]);
+  const [isLoadingInterviewAnalytics, setIsLoadingInterviewAnalytics] = useState(false);
 
   /* ── derived ── */
   const lowAtsResumes = useMemo(
     () =>
       resumes.filter(
-        (item) => item.atsScore < ATS_THRESHOLD && item.status !== "rejected",
+        (item) => item.atsScore < atsThresholdSetting && item.status !== "rejected",
       ),
-    [resumes],
+    [resumes, atsThresholdSetting],
   );
-  const showRejectPrompt = lowAtsResumes.length > 0 && !lowAtsPromptDismissed;
+  const showRejectPrompt =
+    lowAtsResumes.length > 0 && !lowAtsPromptDismissed && !autoRejectEnabled;
   const completedInterviews = resumes.filter(
     (item) => item.status === "interview_completed",
   );
@@ -156,7 +257,9 @@ export default function HRDashboard({
     const count = lowAtsResumes.length;
     setResumes((prev) =>
       prev.map((c) =>
-        c.atsScore < ATS_THRESHOLD ? { ...c, status: "rejected" as const } : c,
+        c.atsScore < atsThresholdSetting
+          ? { ...c, status: "rejected" as const }
+          : c,
       ),
     );
     setLowAtsPromptDismissed(true);
@@ -178,21 +281,14 @@ export default function HRDashboard({
     if (upd) toast.warning(`${upd.candidateName} marked as rejected.`);
   };
 
-  const selectForInterview = (candidateId: string) => {
-    const meetingId = Math.floor(100000000 + Math.random() * 899999999);
+  const moveCandidateToApplied = (candidateId: string) => {
     const updated = resumes.map((c) =>
-      c.id === candidateId
-        ? {
-          ...c,
-          status: "selected" as const,
-          zoomLink: `https://zoom.us/j/${meetingId}?pwd=RecruitAuto`,
-        }
-        : c,
+      c.id === candidateId ? { ...c, status: "pending" as const } : c,
     );
     setResumes(updated);
     const upd = updated.find((c) => c.id === candidateId) ?? null;
     setActiveResume(upd);
-    if (upd) toast.success(`Interview scheduled for ${upd.candidateName}.`);
+    if (upd) toast.success(`${upd.candidateName} moved back to applied.`);
   };
 
   const deleteApplication = async (candidateId: string) => {
@@ -242,12 +338,39 @@ export default function HRDashboard({
   };
 
   const resetJobModalState = () => {
+    if (uploadTimerRef.current !== null) {
+      window.clearInterval(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
     setJobTitle("");
-    setJobAts("85");
+    setJobDepartment("Engineering");
+    setJobLocation("Remote");
+    setJobWorkType("Full-time");
+    setJobExperienceMin("");
+    setJobExperienceMax("");
+    setJobSalaryCurrency("USD");
+    setJobSalaryMin("");
+    setJobSalaryMax("");
+    setJobApplicationDeadline("");
+    setJobAts(85);
+    setJobInterviewRounds([
+      "Aptitude Round",
+      "Verbal Round",
+      "Reasoning / Mental Ability",
+      "Technical Round (MCQ)",
+      "Coding Round"
+    ]);
     setJobFile(null);
     setJobFileName("");
+    setJobBulkFiles([]);
+    setJobUploadState("idle");
+    setJobUploadProgress(0);
+    setIsJobDropzoneActive(false);
     setEditingJobId(null);
     setJobModalMode("create");
+    if (jobBulkFileInputRef.current) {
+      jobBulkFileInputRef.current.value = "";
+    }
   };
 
   const authorizeCandidate = async () => {
@@ -255,9 +378,14 @@ export default function HRDashboard({
 
     setIsAuthorizingCandidate(true);
     try {
-      const result = await authorizeCandidateForTest(authorizationCandidateId);
+      const result = await authorizeCandidateForTest(authorizationCandidateId, {
+        smtpHost,
+        smtpPort,
+        smtpUsername,
+        smtpPassword,
+        smtpFromAddress,
+      });
       if (result.success) {
-        // Update candidate status to authorized
         const updated = resumes.map((c) =>
           c.id === authorizationCandidateId
             ? { ...c, authorizationStatus: "authorized" as const }
@@ -270,7 +398,9 @@ export default function HRDashboard({
         }
         setIsSettingsModalOpen(false);
         toast.success(
-          `Authorization email sent to ${result.email}. Password: ${result.password}`
+          result.password
+            ? `Authorization email sent to ${result.email}. Password: ${result.password}`
+            : result.message
         );
       } else {
         toast.error(result.message || "Failed to authorize candidate");
@@ -297,14 +427,97 @@ export default function HRDashboard({
   const isPdfFile = (file: File) =>
     file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
+  const MAX_JD_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+  const MAX_BULK_RESUME_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+
+  const isBulkResumeFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    return (
+      name.endsWith(".zip") ||
+      name.endsWith(".pdf") ||
+      name.endsWith(".txt") ||
+      file.type === "application/zip" ||
+      file.type === "application/pdf" ||
+      file.type === "text/plain"
+    );
+  };
+
+  const clearUploadTimer = () => {
+    if (uploadTimerRef.current !== null) {
+      window.clearInterval(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
+  };
+
+  const resetSelectedJobFile = () => {
+    clearUploadTimer();
+    setJobUploadState("idle");
+    setJobUploadProgress(0);
+    setJobFile(null);
+    setJobFileName("");
+    if (jobFileInputRef.current) {
+      jobFileInputRef.current.value = "";
+    }
+  };
+
+  const resetSelectedBulkResumeFiles = () => {
+    setJobBulkFiles([]);
+    if (jobBulkFileInputRef.current) {
+      jobBulkFileInputRef.current.value = "";
+    }
+  };
+
+  const handleBulkResumeSelect = (files?: FileList | null) => {
+    const selectedFiles = Array.from(files ?? []);
+    if (!selectedFiles.length) return;
+
+    const invalidFile = selectedFiles.find((file) => !isBulkResumeFile(file));
+    if (invalidFile) {
+      toast.error("Bulk resumes must be PDF, TXT, or ZIP files.");
+      return;
+    }
+
+    const oversizedFile = selectedFiles.find(
+      (file) => file.size > MAX_BULK_RESUME_FILE_SIZE_BYTES,
+    );
+    if (oversizedFile) {
+      toast.error("Each bulk resume file must be 25MB or smaller.");
+      return;
+    }
+
+    setJobBulkFiles(selectedFiles);
+  };
+
+  const beginSimulatedUpload = (file: File) => {
+    clearUploadTimer();
+    setJobFile(file);
+    setJobFileName(file.name);
+    setJobUploadState("uploading");
+    setJobUploadProgress(0);
+
+    let progress = 0;
+    uploadTimerRef.current = window.setInterval(() => {
+      progress = Math.min(progress + Math.floor(Math.random() * 18) + 9, 100);
+      setJobUploadProgress(progress);
+
+      if (progress >= 100) {
+        clearUploadTimer();
+        setJobUploadState("success");
+      }
+    }, 160);
+  };
+
   const handleJobFileSelect = (file?: File | null) => {
     if (!file) return;
     if (!isPdfFile(file)) {
       toast.error("Please upload a PDF file.");
       return;
     }
-    setJobFile(file);
-    setJobFileName(file.name);
+    if (file.size > MAX_JD_FILE_SIZE_BYTES) {
+      toast.error("PDF must be 5MB or smaller.");
+      return;
+    }
+    beginSimulatedUpload(file);
   };
 
   const startEditJob = (job: JobPosting) => {
@@ -312,8 +525,36 @@ export default function HRDashboard({
     setJobModalMode("edit");
     setEditingJobId(job.id);
     setJobTitle(job.title);
-    setJobAts(String(job.requiredAts));
+    setJobDepartment(job.department || "Engineering");
+    setJobLocation(job.location || "Remote");
+    setJobWorkType(job.workType || "Full-time");
+    setJobExperienceMin(
+      typeof job.experienceMin === "number" ? String(job.experienceMin) : "",
+    );
+    setJobExperienceMax(
+      typeof job.experienceMax === "number" ? String(job.experienceMax) : "",
+    );
+    setJobSalaryCurrency(job.salaryCurrency || "USD");
+    setJobSalaryMin(typeof job.salaryMin === "number" ? String(job.salaryMin) : "");
+    setJobSalaryMax(typeof job.salaryMax === "number" ? String(job.salaryMax) : "");
+    setJobApplicationDeadline(job.applicationDeadline || "");
+    setJobAts(typeof job.requiredAts === "number" ? job.requiredAts : 85);
+    setJobInterviewRounds(
+      job.interviewRounds?.length
+        ? job.interviewRounds.map((r: InterviewRound) =>
+          typeof r === "string" ? r : r.name || String(r)
+        )
+        : [
+          "Aptitude Round",
+          "Verbal Round",
+          "Reasoning / Mental Ability",
+          "Technical Round (MCQ)",
+          "Coding Round"
+        ]
+    );
     setJobFileName(job.jdFileName);
+    setJobUploadState("success");
+    setJobUploadProgress(100);
     setIsJobModalOpen(true);
   };
 
@@ -322,17 +563,57 @@ export default function HRDashboard({
       toast.error("Please provide the job role.");
       return;
     }
+    if (jobUploadState === "uploading") {
+      toast.info("Please wait for the file upload to complete.");
+      return;
+    }
     if (jobModalMode === "create" && !jobFile) {
       toast.error("Please upload a JD PDF file.");
       return;
     }
+    const experienceMinValue =
+      jobExperienceMin.trim() === "" ? null : Number.parseInt(jobExperienceMin, 10);
+    const experienceMaxValue =
+      jobExperienceMax.trim() === "" ? null : Number.parseInt(jobExperienceMax, 10);
+    if (
+      experienceMinValue !== null &&
+      experienceMaxValue !== null &&
+      experienceMinValue > experienceMaxValue
+    ) {
+      toast.error("Experience Min cannot be greater than Experience Max.");
+      return;
+    }
+    const salaryMinValue =
+      jobSalaryMin.trim() === "" ? null : Number.parseInt(jobSalaryMin, 10);
+    const salaryMaxValue =
+      jobSalaryMax.trim() === "" ? null : Number.parseInt(jobSalaryMax, 10);
+    if (
+      salaryMinValue !== null &&
+      salaryMaxValue !== null &&
+      salaryMinValue > salaryMaxValue
+    ) {
+      toast.error("Salary Min cannot be greater than Salary Max.");
+      return;
+    }
+
     setIsSavingJob(true);
     try {
       if (jobModalMode === "create") {
         const created = await createJob({
           title: jobTitle.trim(),
-          requiredAts: Number(jobAts) || ATS_THRESHOLD,
+          department: jobDepartment.trim() || "Engineering",
+          location: jobLocation.trim() || "Remote",
+          workType: jobWorkType,
+          experienceMin: experienceMinValue,
+          experienceMax: experienceMaxValue,
+          salaryCurrency: jobSalaryCurrency.trim() || null,
+          salaryMin: salaryMinValue,
+          salaryMax: salaryMaxValue,
+          applicationDeadline: jobApplicationDeadline || null,
+          requiredAts: jobAts || atsThresholdSetting,
           jdFile: jobFile as File,
+          bulkResumes: jobBulkFiles,
+          interviewRounds: jobInterviewRounds,
         });
         setJobs((prev) => [created, ...prev]);
         toast.success(`Job role added: ${created.title}`);
@@ -340,8 +621,19 @@ export default function HRDashboard({
         const updated = await updateJob({
           jobId: editingJobId,
           title: jobTitle.trim(),
-          requiredAts: Number(jobAts) || ATS_THRESHOLD,
+          department: jobDepartment.trim() || "Engineering",
+          location: jobLocation.trim() || "Remote",
+          workType: jobWorkType,
+          experienceMin: experienceMinValue,
+          experienceMax: experienceMaxValue,
+          salaryCurrency: jobSalaryCurrency.trim() || null,
+          salaryMin: salaryMinValue,
+          salaryMax: salaryMaxValue,
+          applicationDeadline: jobApplicationDeadline || null,
+          requiredAts: jobAts || atsThresholdSetting,
           jdFile: jobFile,
+          bulkResumes: jobBulkFiles,
+          interviewRounds: jobInterviewRounds,
         });
         setJobs((prev) =>
           prev.map((j) => (j.id === editingJobId ? updated : j)),
@@ -384,6 +676,544 @@ export default function HRDashboard({
     }
   };
 
+  useEffect(() => {
+    return () => clearUploadTimer();
+  }, []);
+
+  useEffect(() => {
+    const raw = localStorage.getItem("hireos-hr-credentials");
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw) as { email?: string };
+      if (parsed.email) {
+        setCredentialEmail(parsed.email);
+      }
+    } catch {
+      // Ignore invalid local storage payload and keep defaults.
+    }
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const zoomStatus = params.get("zoom_status");
+    const googleCalendarStatus = params.get("google_calendar_status");
+    const hasOAuthStatus = Boolean(zoomStatus || googleCalendarStatus);
+    if (!hasOAuthStatus) return;
+
+    if (zoomStatus) {
+      setIsZoomConnecting(false);
+      if (zoomStatus === "connected") {
+        const email = params.get("zoom_email");
+        setZoomConnected(true);
+        if (email) {
+          setZoomAccountEmail(email);
+        }
+        try {
+          const raw = localStorage.getItem("hireos-hr-control-center");
+          const parsed = raw
+            ? (JSON.parse(raw) as Record<string, unknown>)
+            : {};
+          localStorage.setItem(
+            "hireos-hr-control-center",
+            JSON.stringify({
+              ...parsed,
+              zoomConnected: true,
+              zoomAccountEmail: email ?? "hr@hireos.com",
+            }),
+          );
+        } catch {
+          // Ignore local storage write failures.
+        }
+        toast.success(
+          email
+            ? `Zoom connected as ${email}.`
+            : "Zoom connected successfully.",
+        );
+      } else if (zoomStatus === "error") {
+        const message = params.get("zoom_error") ?? "zoom_oauth_failed";
+        try {
+          const raw = localStorage.getItem("hireos-hr-control-center");
+          const parsed = raw
+            ? (JSON.parse(raw) as Record<string, unknown>)
+            : {};
+          localStorage.setItem(
+            "hireos-hr-control-center",
+            JSON.stringify({
+              ...parsed,
+              zoomConnected: false,
+            }),
+          );
+        } catch {
+          // Ignore local storage write failures.
+        }
+        toast.error(`Zoom connection failed: ${message}`);
+      }
+    }
+
+    if (googleCalendarStatus) {
+      setIsGoogleCalendarConnecting(false);
+      if (googleCalendarStatus === "connected") {
+        const email = params.get("google_calendar_email");
+        setGoogleCalendarConnected(true);
+        if (email) {
+          setGoogleCalendarAccountEmail(email);
+        }
+        try {
+          const raw = localStorage.getItem("hireos-hr-control-center");
+          const parsed = raw
+            ? (JSON.parse(raw) as Record<string, unknown>)
+            : {};
+          localStorage.setItem(
+            "hireos-hr-control-center",
+            JSON.stringify({
+              ...parsed,
+              googleCalendarConnected: true,
+              googleCalendarAccountEmail: email ?? "hr@hireos.com",
+            }),
+          );
+        } catch {
+          // Ignore local storage write failures.
+        }
+        toast.success(
+          email
+            ? `Google Calendar connected as ${email}.`
+            : "Google Calendar connected successfully.",
+        );
+      } else if (googleCalendarStatus === "error") {
+        const message =
+          params.get("google_calendar_error") ?? "google_calendar_oauth_failed";
+        try {
+          const raw = localStorage.getItem("hireos-hr-control-center");
+          const parsed = raw
+            ? (JSON.parse(raw) as Record<string, unknown>)
+            : {};
+          localStorage.setItem(
+            "hireos-hr-control-center",
+            JSON.stringify({
+              ...parsed,
+              googleCalendarConnected: false,
+            }),
+          );
+        } catch {
+          // Ignore local storage write failures.
+        }
+        toast.error(`Google Calendar connection failed: ${message}`);
+      }
+    }
+
+    params.delete("zoom_status");
+    params.delete("zoom_email");
+    params.delete("zoom_error");
+    params.delete("google_calendar_status");
+    params.delete("google_calendar_email");
+    params.delete("google_calendar_error");
+    const nextQuery = params.toString();
+    const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""
+      }${window.location.hash}`;
+    window.history.replaceState({}, "", nextUrl);
+  }, []);
+
+  useEffect(() => {
+    const raw = localStorage.getItem("hireos-hr-control-center");
+    try {
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          atsThreshold?: number;
+          autoRejectEnabled?: boolean;
+          autoShortlistEnabled?: boolean;
+          zoomConnected?: boolean;
+          zoomAccountEmail?: string;
+          googleCalendarConnected?: boolean;
+          googleCalendarAccountEmail?: string;
+          smtpHost?: string;
+          smtpPort?: string;
+          smtpUsername?: string;
+          smtpPassword?: string;
+          smtpFromAddress?: string;
+          defaultInterviewDuration?: string;
+          interviewBufferTime?: string;
+          companyTimezone?: string;
+        };
+        if (typeof parsed.atsThreshold === "number") {
+          setAtsThresholdSetting(Math.min(100, Math.max(0, parsed.atsThreshold)));
+        }
+        if (typeof parsed.autoRejectEnabled === "boolean") {
+          setAutoRejectEnabled(parsed.autoRejectEnabled);
+        }
+        if (typeof parsed.autoShortlistEnabled === "boolean") {
+          setAutoShortlistEnabled(parsed.autoShortlistEnabled);
+        }
+        if (typeof parsed.zoomConnected === "boolean") {
+          setZoomConnected(parsed.zoomConnected);
+        }
+        if (typeof parsed.zoomAccountEmail === "string") {
+          setZoomAccountEmail(parsed.zoomAccountEmail);
+        }
+        if (typeof parsed.googleCalendarConnected === "boolean") {
+          setGoogleCalendarConnected(parsed.googleCalendarConnected);
+        }
+        if (typeof parsed.googleCalendarAccountEmail === "string") {
+          setGoogleCalendarAccountEmail(parsed.googleCalendarAccountEmail);
+        }
+        if (typeof parsed.smtpHost === "string") {
+          setSmtpHost(parsed.smtpHost);
+        }
+        if (typeof parsed.smtpPort === "string") {
+          setSmtpPort(parsed.smtpPort);
+        }
+        if (typeof parsed.smtpUsername === "string") {
+          setSmtpUsername(parsed.smtpUsername);
+        }
+        if (typeof parsed.smtpPassword === "string") {
+          setSmtpPassword(parsed.smtpPassword);
+        }
+        if (typeof parsed.smtpFromAddress === "string") {
+          setSmtpFromAddress(parsed.smtpFromAddress);
+        }
+        if (typeof parsed.defaultInterviewDuration === "string") {
+          setDefaultInterviewDuration(parsed.defaultInterviewDuration);
+        }
+        if (typeof parsed.interviewBufferTime === "string") {
+          setInterviewBufferTime(parsed.interviewBufferTime);
+        }
+        if (typeof parsed.companyTimezone === "string") {
+          setCompanyTimezone(parsed.companyTimezone);
+        }
+      }
+    } catch {
+      // Ignore malformed local storage payload.
+    } finally {
+      setIsControlCenterHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isControlCenterHydrated) return;
+    localStorage.setItem(
+      "hireos-hr-control-center",
+      JSON.stringify({
+        atsThreshold: atsThresholdSetting,
+        autoRejectEnabled,
+        autoShortlistEnabled,
+        zoomConnected,
+        zoomAccountEmail,
+        googleCalendarConnected,
+        googleCalendarAccountEmail,
+        smtpHost,
+        smtpPort,
+        smtpUsername,
+        smtpPassword,
+        smtpFromAddress,
+        defaultInterviewDuration,
+        interviewBufferTime,
+        companyTimezone,
+      }),
+    );
+  }, [
+    atsThresholdSetting,
+    autoRejectEnabled,
+    autoShortlistEnabled,
+    zoomConnected,
+    zoomAccountEmail,
+    googleCalendarConnected,
+    googleCalendarAccountEmail,
+    smtpHost,
+    smtpPort,
+    smtpUsername,
+    smtpPassword,
+    smtpFromAddress,
+    defaultInterviewDuration,
+    interviewBufferTime,
+    companyTimezone,
+    isControlCenterHydrated,
+  ]);
+
+  useEffect(() => {
+    if (!autoRejectEnabled) return;
+
+    setResumes((prev) => {
+      let hasChanges = false;
+      const next = prev.map((candidate) => {
+        if (candidate.atsScore < atsThresholdSetting && candidate.status !== "rejected") {
+          hasChanges = true;
+          return { ...candidate, status: "rejected" as const };
+        }
+        return candidate;
+      });
+
+      return hasChanges ? next : prev;
+    });
+  }, [autoRejectEnabled, atsThresholdSetting, setResumes]);
+
+  useEffect(() => {
+    if (!autoShortlistEnabled) {
+      autoCredentialInFlightRef.current.clear();
+      autoCredentialAttemptedRef.current.clear();
+      return;
+    }
+
+    const eligibleCandidates = resumes.filter(
+      (candidate) =>
+        candidate.atsScore >= atsThresholdSetting &&
+        candidate.status !== "rejected" &&
+        candidate.authorizationStatus === "pending" &&
+        !autoCredentialInFlightRef.current.has(candidate.id) &&
+        !autoCredentialAttemptedRef.current.has(candidate.id),
+    );
+
+    if (eligibleCandidates.length === 0) return;
+
+    let cancelled = false;
+
+    const runAutoCredentialGeneration = async () => {
+      for (const candidate of eligibleCandidates) {
+        if (cancelled) break;
+
+        autoCredentialInFlightRef.current.add(candidate.id);
+        autoCredentialAttemptedRef.current.add(candidate.id);
+
+        try {
+          const result = await authorizeCandidateForTest(candidate.id, {
+            smtpHost,
+            smtpPort,
+            smtpUsername,
+            smtpPassword,
+            smtpFromAddress,
+          });
+
+          if (result.success) {
+            setResumes((prev) =>
+              prev.map((item) =>
+                item.id === candidate.id
+                  ? { ...item, authorizationStatus: "authorized" as const }
+                  : item,
+              ),
+            );
+            toast.success(`Credentials generated for ${candidate.candidateName}.`);
+          } else {
+            toast.error(
+              result.message ||
+              `Unable to auto-generate credentials for ${candidate.candidateName}.`,
+            );
+          }
+        } catch {
+          toast.error(`Unable to auto-generate credentials for ${candidate.candidateName}.`);
+        } finally {
+          autoCredentialInFlightRef.current.delete(candidate.id);
+        }
+      }
+    };
+
+    void runAutoCredentialGeneration();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    autoShortlistEnabled,
+    resumes,
+    smtpHost,
+    smtpPort,
+    smtpUsername,
+    smtpPassword,
+    smtpFromAddress,
+    setResumes,
+    atsThresholdSetting,
+  ]);
+
+  const openCredentialsModal = () => {
+    setCredentialDraftEmail(credentialEmail);
+    setCredentialDraftCurrentPassword("");
+    setCredentialDraftNewPassword("");
+    setCredentialDraftConfirmPassword("");
+    setIsCredentialsModalOpen(true);
+  };
+
+  const closeCredentialsModal = () => {
+    setIsCredentialsModalOpen(false);
+  };
+
+  const saveCredentials = async () => {
+    const trimmedEmail = credentialDraftEmail.trim();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      toast.error("Please provide a valid email address.");
+      return;
+    }
+
+    if (
+      credentialDraftNewPassword ||
+      credentialDraftConfirmPassword ||
+      credentialDraftCurrentPassword
+    ) {
+      if (!credentialDraftCurrentPassword) {
+        toast.error("Please enter your current password.");
+        return;
+      }
+      if (credentialDraftNewPassword.length < 8) {
+        toast.error("New password must be at least 8 characters.");
+        return;
+      }
+      if (credentialDraftNewPassword !== credentialDraftConfirmPassword) {
+        toast.error("New password and confirm password must match.");
+        return;
+      }
+    }
+
+    setIsSavingCredentials(true);
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+      localStorage.setItem(
+        "hireos-hr-credentials",
+        JSON.stringify({
+          email: trimmedEmail,
+          passwordUpdatedAt: new Date().toISOString(),
+        }),
+      );
+      setCredentialEmail(trimmedEmail);
+      setCredentialDraftCurrentPassword("");
+      setCredentialDraftNewPassword("");
+      setCredentialDraftConfirmPassword("");
+      setIsCredentialsModalOpen(false);
+      toast.success("Credentials updated successfully.");
+    } catch {
+      toast.error("Unable to update credentials right now.");
+    } finally {
+      setIsSavingCredentials(false);
+    }
+  };
+
+  const connectZoom = async () => {
+    setIsZoomConnecting(true);
+    try {
+      const payload = await getZoomAuthorizationUrl();
+      if (!payload.authorization_url) {
+        setIsZoomConnecting(false);
+        toast.error("Unable to start Zoom OAuth flow.");
+        return;
+      }
+      window.location.href = payload.authorization_url;
+    } catch {
+      setIsZoomConnecting(false);
+      toast.error("Unable to connect Zoom right now.");
+    }
+  };
+
+  const disconnectZoom = () => {
+    setZoomConnected(false);
+    setZoomAccountEmail("hr@hireos.com");
+    toast.info("Zoom account disconnected.");
+  };
+
+  const connectGoogleCalendar = async () => {
+    setIsGoogleCalendarConnecting(true);
+    try {
+      const payload = await getGoogleCalendarAuthorizationUrl();
+      if (!payload.authorization_url) {
+        setIsGoogleCalendarConnecting(false);
+        toast.error("Unable to start Google Calendar OAuth flow.");
+        return;
+      }
+      window.location.href = payload.authorization_url;
+    } catch {
+      setIsGoogleCalendarConnecting(false);
+      toast.error("Unable to connect Google Calendar right now.");
+    }
+  };
+
+  const disconnectGoogleCalendar = () => {
+    setGoogleCalendarConnected(false);
+    setGoogleCalendarAccountEmail("hr@hireos.com");
+    toast.info("Google Calendar disconnected.");
+  };
+
+  const openSmtpModal = () => {
+    setSmtpDraftHost(smtpHost);
+    setSmtpDraftPort(smtpPort);
+    setSmtpDraftUsername(smtpUsername);
+    setSmtpDraftPassword(smtpPassword);
+    setSmtpDraftFromAddress(smtpFromAddress);
+    setIsSmtpModalOpen(true);
+  };
+
+  const closeSmtpModal = () => {
+    setIsSmtpModalOpen(false);
+  };
+
+  const saveSmtpConfiguration = () => {
+    if (
+      !smtpDraftHost.trim() ||
+      !smtpDraftPort.trim() ||
+      !smtpDraftUsername.trim() ||
+      !smtpDraftFromAddress.trim()
+    ) {
+      toast.error("Complete SMTP host, port, username, and from address first.");
+      return;
+    }
+
+    setSmtpHost(smtpDraftHost.trim());
+    setSmtpPort(smtpDraftPort.trim());
+    setSmtpUsername(smtpDraftUsername.trim());
+    setSmtpPassword(smtpDraftPassword);
+    setSmtpFromAddress(smtpDraftFromAddress.trim());
+    setIsSmtpModalOpen(false);
+    toast.success("SMTP configuration updated.");
+  };
+
+  const resetPipelineData = () => {
+    const confirmation = window.confirm(
+      "Reset pipeline and clear all current candidate data? This cannot be undone.",
+    );
+    if (!confirmation) return;
+
+    setResumes([]);
+    setActiveResume(null);
+    setOpenResumeModal(false);
+    toast.warning("Pipeline reset complete. Candidate data cleared.");
+  };
+
+  const deleteWorkspace = () => {
+    const typed = window.prompt(
+      'Type DELETE to permanently remove this workspace data.',
+    );
+    if (typed !== "DELETE") {
+      toast.info("Workspace deletion cancelled.");
+      return;
+    }
+
+    setResumes([]);
+    setJobs([]);
+    localStorage.removeItem("hireos-hr-control-center");
+    localStorage.removeItem("hireos-hr-credentials");
+    toast.error("Workspace deleted.");
+    onLogout();
+  };
+
+  const timezoneOptions = [
+    "UTC",
+    "America/New_York",
+    "America/Chicago",
+    "America/Denver",
+    "America/Los_Angeles",
+    "Europe/London",
+    "Europe/Berlin",
+    "Asia/Kolkata",
+    "Asia/Singapore",
+    "Asia/Tokyo",
+    "Australia/Sydney",
+  ];
+
+  const CARDS_PER_PAGE = 6;
+
+  const totalJobPages = Math.max(1, Math.ceil(jobs.length / CARDS_PER_PAGE));
+  const paginatedJobs = useMemo(() => {
+    const start = (jobsPage - 1) * CARDS_PER_PAGE;
+    return jobs.slice(start, start + CARDS_PER_PAGE);
+  }, [jobs, jobsPage]);
+
+  useEffect(() => {
+    setJobsPage((prev) => Math.min(prev, totalJobPages));
+  }, [totalJobPages]);
+
   /* ── filtered / sorted candidates ── */
   const filteredResumes = useMemo(() => {
     return resumes.filter((r) => {
@@ -391,7 +1221,7 @@ export default function HRDashboard({
       const hay = `${r.candidateName} ${r.jobRole} ${r.email}`.toLowerCase();
       return (
         (!q || hay.includes(q)) &&
-        (statusFilter === "all" || r.status === statusFilter)
+        statusFilter.includes(r.status)
       );
     });
   }, [resumes, searchQuery, statusFilter]);
@@ -444,20 +1274,47 @@ export default function HRDashboard({
     () => groupedResumes.flatMap((g) => g.candidates),
     [groupedResumes],
   );
-  const visibleBoardStatuses = useMemo<ResumeCandidate["status"][]>(
-    () => ["pending", "selected", "interview_completed"],
-    [],
+
+  const totalCandidatePages = Math.max(
+    1,
+    Math.ceil(sortedCandidates.length / CARDS_PER_PAGE),
   );
-  const visibleBoardCount = useMemo(
-    () =>
-      sortedCandidates.filter((c) => visibleBoardStatuses.includes(c.status))
-        .length,
-    [sortedCandidates, visibleBoardStatuses],
-  );
-  const hiddenInBoardCount = Math.max(
-    0,
-    filteredResumes.length - visibleBoardCount,
-  );
+
+  const paginatedCandidates = useMemo(() => {
+    const start = (candidatesPage - 1) * CARDS_PER_PAGE;
+    return sortedCandidates.slice(start, start + CARDS_PER_PAGE);
+  }, [sortedCandidates, candidatesPage]);
+
+  useEffect(() => {
+    setCandidatesPage((prev) => Math.min(prev, totalCandidatePages));
+  }, [totalCandidatePages]);
+
+  useEffect(() => {
+    setCandidatesPage(1);
+  }, [searchQuery, statusFilter, sortOption]);
+
+  const toggleStatusFilter = (
+    status: CandidateStatusFilter,
+    shouldEnable: boolean,
+  ) => {
+    setStatusFilter((prev) => {
+      if (shouldEnable) {
+        if (prev.includes(status)) return prev;
+        return [...prev, status];
+      }
+      return prev.filter((s) => s !== status);
+    });
+  };
+
+  const setAllStatusFilters = (enabled: boolean) => {
+    if (enabled) {
+      setStatusFilter(["pending", "selected", "interview_completed", "rejected"]);
+      return;
+    }
+    setStatusFilter([]);
+  };
+
+  const allStatusesSelected = statusFilter.length === 4;
 
   const suggestionPool = useMemo(() => {
     const pool = new Set<string>();
@@ -573,7 +1430,7 @@ export default function HRDashboard({
   };
 
   const handleMenuNavigation = (
-    menu: "dashboard" | "job-postings" | "settings",
+    menu: "dashboard" | "job-postings" | "my-meetings" | "settings",
   ) => {
     setActiveMenu(menu);
     setIsMobileMenuOpen(false);
@@ -594,6 +1451,233 @@ export default function HRDashboard({
       toast.error("Unable to refresh records right now.");
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const loadMeetings = useCallback(async () => {
+    setMeetingsLoading(true);
+    try {
+      const items = await fetchInterviews();
+      setMeetings(items);
+    } catch {
+      toast.error("Could not load meetings.");
+    } finally {
+      setMeetingsLoading(false);
+    }
+  }, []);
+
+  const openPortalInterviewRoom = async (meeting: InterviewMeeting) => {
+    if (openingPortalMeetingId) {
+      return;
+    }
+
+    setOpeningPortalMeetingId(meeting.id);
+    try {
+      await startInterviewMeeting(meeting.id);
+      const questions = await getMeetingResumeQuestions(meeting.id);
+      const points = Array.isArray(questions.questions)
+        ? questions.questions
+            .map((q) => {
+              if (typeof q === "object" && q !== null && "question" in q) {
+                return String((q as { question: unknown }).question);
+              }
+              return "";
+            })
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+
+      setPortalTalkingPoints(points);
+      setActivePortalMeeting(meeting);
+    } catch {
+      toast.error("Could not start portal interview room.");
+    } finally {
+      setOpeningPortalMeetingId(null);
+    }
+  };
+
+  const closePortalInterviewRoom = async () => {
+    if (activePortalMeeting) {
+      try {
+        await completeInterviewMeeting(activePortalMeeting.id);
+      } catch {
+        // Ignore close completion failures.
+      }
+    }
+    setActivePortalMeeting(null);
+    setPortalTalkingPoints([]);
+    void loadMeetings();
+  };
+
+  useEffect(() => {
+    if (activeMenu === "my-meetings") {
+      void loadMeetings();
+    }
+  }, [activeMenu, loadMeetings]);
+
+  useEffect(() => {
+    if (!activeResume || activeModalTab !== "results") {
+      setCandidateRoundScores([]);
+      setCandidateInterviewMeetings([]);
+      return;
+    }
+
+    const fetchResultsAndAnalytics = async () => {
+      setIsLoadingRoundScores(true);
+      setIsLoadingInterviewAnalytics(true);
+      try {
+        const job = jobs.find((j) => j.title.toLowerCase() === activeResume.jobRole.toLowerCase());
+        const [scores, meetings] = await Promise.all([
+          job ? getJobRoundScores(job.id) : Promise.resolve([]),
+          fetchCandidateInterviews(activeResume.id),
+        ]);
+
+        const candidateScores = scores.filter((s) => s.candidateId === activeResume.id);
+        setCandidateRoundScores(candidateScores);
+        setCandidateInterviewMeetings(meetings);
+      } catch (error) {
+        console.error("Failed to fetch candidate results/analytics:", error);
+      } finally {
+        setIsLoadingRoundScores(false);
+        setIsLoadingInterviewAnalytics(false);
+      }
+    };
+
+    void fetchResultsAndAnalytics();
+  }, [activeResume, activeModalTab, jobs]);
+
+  const handleDeleteRoundScore = async (scoreId: string) => {
+    if (!window.confirm("Are you sure you want to delete this round score?")) return;
+    try {
+      await deleteRoundScore(scoreId);
+      setCandidateRoundScores(prev => prev.filter(s => s.id !== scoreId));
+      toast.success("Round score deleted.");
+    } catch (error) {
+      console.error("Failed to delete round score:", error);
+      toast.error("Failed to delete round score.");
+    }
+  };
+
+  const handleResetAllScores = async () => {
+    if (!activeResume) return;
+    const job = jobs.find(j => j.title.toLowerCase() === activeResume.jobRole.toLowerCase());
+    if (!job) return;
+
+    if (!window.confirm(`Are you sure you want to reset ALL results for ${activeResume.candidateName}? This will allow them to reattempt the entire assessment.`)) return;
+
+    try {
+      await resetCandidateResults(activeResume.id, job.id);
+      setCandidateRoundScores([]);
+      
+      // Update local resumes state if status was interview_completed
+      if (activeResume.status === "interview_completed") {
+        setResumes(prev => prev.map(c => 
+          c.id === activeResume.id ? { ...c, status: "selected" as const } : c
+        ));
+        setActiveResume(prev => prev ? { ...prev, status: "selected" as const } : null);
+      }
+      
+      toast.success("All results cleared. Candidate can now reattempt.");
+    } catch (error) {
+      console.error("Failed to reset scores:", error);
+      toast.error("Failed to reset scores.");
+    }
+  };
+
+  const isoToLocalInput = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openMeetingEdit = (m: InterviewMeeting) => {
+    setEditingMeeting(m);
+    setEditStartLocal(isoToLocalInput(m.startAt));
+    setEditEndLocal(isoToLocalInput(m.endAt));
+    setEditTz(m.timezone);
+    setMeetingEditOpen(true);
+  };
+
+  const saveMeetingEdit = async () => {
+    if (!editingMeeting) return;
+    setIsSavingMeetingEdit(true);
+    try {
+      await updateInterview(editingMeeting.id, {
+        startAt: new Date(editStartLocal).toISOString(),
+        endAt: new Date(editEndLocal).toISOString(),
+        timezone: editTz,
+      });
+      toast.success("Meeting updated. Calendar and candidate notified.");
+      setMeetingEditOpen(false);
+      await loadMeetings();
+    } catch (e: unknown) {
+      const detail =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined;
+      toast.error(typeof detail === "string" ? detail : "Could not update meeting.");
+    } finally {
+      setIsSavingMeetingEdit(false);
+    }
+  };
+
+  const confirmDeleteMeeting = async (m: InterviewMeeting) => {
+    if (
+      !window.confirm(
+        `Cancel this interview for ${m.candidateName}? The Zoom meeting and calendar event will be removed and the candidate will receive a cancellation email.`,
+      )
+    ) {
+      return;
+    }
+    setDeletingMeetingId(m.id);
+    try {
+      await deleteInterview(m.id);
+      toast.success("Meeting cancelled. Zoom, calendar updated, and candidate notified.");
+      await loadMeetings();
+      await onRefresh();
+      if (editingMeeting?.id === m.id) {
+        setMeetingEditOpen(false);
+        setEditingMeeting(null);
+      }
+    } catch (e: unknown) {
+      const detail =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined;
+      toast.error(typeof detail === "string" ? detail : "Could not cancel meeting.");
+    } finally {
+      setDeletingMeetingId(null);
+    }
+  };
+
+  const scheduleInterviewAutomation = async (candidateId: string) => {
+    setIsSchedulingInterview(true);
+    try {
+      await scheduleInterview({
+        candidateId,
+        durationMinutes: Number.parseInt(defaultInterviewDuration, 10) || 30,
+        timezone: companyTimezone,
+        workStartHour: 9,
+        workEndHour: 17,
+        interviewType: "hr",
+      });
+      toast.success("Interview scheduled. Zoom, Google Calendar, and email updated.");
+      await onRefresh();
+      await loadMeetings();
+      setOpenResumeModal(false);
+      setActiveResume(null);
+    } catch (e: unknown) {
+      const detail =
+        typeof e === "object" && e !== null && "response" in e
+          ? (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined;
+      toast.error(
+        typeof detail === "string"
+          ? detail
+          : "Scheduling failed. Connect Zoom and Google Calendar in Settings (re-authorize to save tokens), and configure SMTP for email.",
+      );
+    } finally {
+      setIsSchedulingInterview(false);
     }
   };
 
@@ -625,6 +1709,7 @@ export default function HRDashboard({
           [
             { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
             { id: "job-postings", icon: Briefcase, label: "Job Postings" },
+            { id: "my-meetings", icon: Video, label: "My meetings" },
             { id: "settings", icon: Settings, label: "Settings" },
           ] as const
         ).map(({ id, icon: Icon, label }) => (
@@ -632,8 +1717,8 @@ export default function HRDashboard({
             key={id}
             onClick={() => handleMenuNavigation(id)}
             className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-medium transition ${activeMenu === id
-                ? "bg-[#1f6f95] text-white shadow-sm"
-                : "text-[#E5EDF1]/80 hover:bg-[#96C2DB]/20 hover:text-white"
+              ? "bg-[#1f6f95] text-white shadow-sm"
+              : "text-[#E5EDF1]/80 hover:bg-[#96C2DB]/20 hover:text-white"
               }`}
           >
             {activeMenu === id && (
@@ -678,8 +1763,31 @@ export default function HRDashboard({
     const isRejected = activeResume.status === "rejected";
     const subtitle = formatSubtitle(activeResume.professionalSummary);
     const candidateMeta = extractCandidateMeta(activeResume.professionalSummary);
+    const latestTrMeeting = candidateInterviewMeetings
+      .filter((meeting) => (meeting.interviewType ?? "").toLowerCase() === "tr")
+      .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())[0];
 
-    // typed contact rows without any
+    const averageRoundScore =
+      candidateRoundScores.length > 0
+        ? Math.round(
+          candidateRoundScores.reduce((sum, score) => sum + score.percentage, 0) /
+          candidateRoundScores.length,
+        )
+        : null;
+    const trConfidenceScore = latestTrMeeting?.confidenceScore ?? null;
+    const trEyeContactScore = latestTrMeeting?.eyeContactScore ?? null;
+    const trInterviewScore =
+      latestTrMeeting?.finalScore ??
+      (trConfidenceScore !== null && trEyeContactScore !== null
+        ? Math.round((trConfidenceScore + trEyeContactScore) / 2)
+        : null);
+
+    const aggregatedFinalScore =
+      averageRoundScore !== null && trInterviewScore !== null
+        ? Math.round(averageRoundScore * 0.7 + trInterviewScore * 0.3)
+        : averageRoundScore ?? trInterviewScore;
+    const aggregatedScoreToken = scoreTokens(aggregatedFinalScore ?? 0);
+
     type ContactRow = { Icon: React.ElementType; value: string; breakAll: boolean };
     const contactRows = [
       activeResume.email
@@ -717,8 +1825,8 @@ export default function HRDashboard({
                   src={activeResume.profilePhotoUrl}
                   alt={activeResume.candidateName}
                   className={`size-[110px] rounded-2xl border-4 object-cover shadow-lg ${isRejected
-                      ? "border-[#96C2DB]/20 opacity-50 grayscale"
-                      : "border-white shadow-[#96C2DB]/20"
+                    ? "border-[#96C2DB]/20 opacity-50 grayscale"
+                    : "border-white shadow-[#96C2DB]/20"
                     }`}
                 />
               ) : (
@@ -733,12 +1841,12 @@ export default function HRDashboard({
               )}
               <span
                 className={`absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full border-2 border-[#E5EDF1] text-[9px] font-bold text-white shadow-sm ${isRejected
-                    ? "bg-red-500"
-                    : activeResume.status === "selected"
-                      ? "bg-amber-500"
-                      : activeResume.status === "interview_completed"
-                        ? "bg-emerald-500"
-                        : "bg-[#96C2DB]"
+                  ? "bg-red-500"
+                  : activeResume.status === "selected"
+                    ? "bg-amber-500"
+                    : activeResume.status === "interview_completed"
+                      ? "bg-emerald-500"
+                      : "bg-[#96C2DB]"
                   }`}
               >
                 {isRejected
@@ -767,8 +1875,8 @@ export default function HRDashboard({
             )}
             <div
               className={`mt-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${isRejected
-                  ? "bg-[#96C2DB]/20 text-[#2a6080]/40"
-                  : "bg-[#96C2DB] text-white"
+                ? "bg-[#96C2DB]/20 text-[#2a6080]/40"
+                : "bg-[#96C2DB] text-white"
                 }`}
             >
               {activeResume.jobRole}
@@ -845,8 +1953,8 @@ export default function HRDashboard({
                   target="_blank"
                   rel="noreferrer"
                   className={`flex size-9 items-center justify-center rounded-xl border transition ${href
-                      ? "border-[#96C2DB]/40 bg-white text-[#2a6080] hover:border-[#96C2DB] hover:bg-[#96C2DB] hover:text-white"
-                      : "cursor-not-allowed border-[#96C2DB]/20 bg-[#E5EDF1]/30 text-[#2a6080]/30"
+                    ? "border-[#96C2DB]/40 bg-white text-[#2a6080] hover:border-[#96C2DB] hover:bg-[#96C2DB] hover:text-white"
+                    : "cursor-not-allowed border-[#96C2DB]/20 bg-[#E5EDF1]/30 text-[#2a6080]/30"
                     }`}
                   onClick={(e) => {
                     if (!href) e.preventDefault();
@@ -868,14 +1976,15 @@ export default function HRDashboard({
                 { key: "overview", label: "Overview", Icon: Star },
                 { key: "skills", label: "Skills", Icon: Code2 },
                 { key: "projects", label: "Projects", Icon: Award },
+                { key: "results", label: "Results", Icon: ListChecks },
               ] as const
             ).map(({ key, label, Icon }) => (
               <button
                 key={key}
                 onClick={() => setActiveModalTab(key)}
                 className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${activeModalTab === key
-                    ? "bg-[#96C2DB] text-white shadow-sm"
-                    : "text-[#2a6080]/60 hover:bg-[#E5EDF1] hover:text-[#1a3a4a]"
+                  ? "bg-[#96C2DB] text-white shadow-sm"
+                  : "text-[#2a6080]/60 hover:bg-[#E5EDF1] hover:text-[#1a3a4a]"
                   }`}
               >
                 <Icon className="size-3.5" />
@@ -1146,47 +2255,47 @@ export default function HRDashboard({
                         : [];
 
                       return (
-                      <motion.div
-                        key={`${normalizedName}-${i}`}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.06 }}
-                        className="overflow-hidden rounded-2xl border border-[#E5EDF1] bg-white shadow-sm transition hover:border-[#96C2DB]/60 hover:shadow-md"
-                      >
-                        <div className="flex items-center justify-between border-b border-[#E5EDF1] bg-[#E5EDF1]/50 px-5 py-3">
-                          <p className="font-bold text-[#1a3a4a]">
-                            {normalizedName}
-                          </p>
-                          {normalizedLink && (
-                            <a
-                              href={normalizedLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex items-center gap-1 rounded-lg border border-[#96C2DB]/40 bg-white px-2.5 py-1 text-xs font-semibold text-[#2a6080] transition hover:bg-[#96C2DB] hover:text-white"
-                            >
-                              <ExternalLink className="size-3" />
-                              View
-                            </a>
-                          )}
-                        </div>
-                        <div className="px-5 py-4">
-                          <p className="mb-4 text-sm leading-relaxed text-[#2a6080]">
-                            {normalizedImpact}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {normalizedTechStack.map((tech) => (
-                              <span
-                                key={tech}
-                                className="rounded-lg border border-[#96C2DB]/30 bg-[#E5EDF1] px-2 py-0.5 text-xs font-semibold text-[#2a6080]"
+                        <motion.div
+                          key={`${normalizedName}-${i}`}
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.06 }}
+                          className="overflow-hidden rounded-2xl border border-[#E5EDF1] bg-white shadow-sm transition hover:border-[#96C2DB]/60 hover:shadow-md"
+                        >
+                          <div className="flex items-center justify-between border-b border-[#E5EDF1] bg-[#E5EDF1]/50 px-5 py-3">
+                            <p className="font-bold text-[#1a3a4a]">
+                              {normalizedName}
+                            </p>
+                            {normalizedLink && (
+                              <a
+                                href={normalizedLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 rounded-lg border border-[#96C2DB]/40 bg-white px-2.5 py-1 text-xs font-semibold text-[#2a6080] transition hover:bg-[#96C2DB] hover:text-white"
                               >
-                                {tech}
-                              </span>
-                            ))}
+                                <ExternalLink className="size-3" />
+                                View
+                              </a>
+                            )}
                           </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })
+                          <div className="px-5 py-4">
+                            <p className="mb-4 text-sm leading-relaxed text-[#2a6080]">
+                              {normalizedImpact}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {normalizedTechStack.map((tech) => (
+                                <span
+                                  key={tech}
+                                  className="rounded-lg border border-[#96C2DB]/30 bg-[#E5EDF1] px-2 py-0.5 text-xs font-semibold text-[#2a6080]"
+                                >
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })
                   ) : (
                     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#96C2DB]/40 bg-[#E5EDF1]/30 p-12 text-center">
                       <Code2 className="mb-3 size-10 text-[#96C2DB]/40" />
@@ -1200,10 +2309,159 @@ export default function HRDashboard({
                   )}
                 </motion.div>
               )}
+
+              {/* ─ RESULTS ─ */}
+              {activeModalTab === "results" && (
+                <motion.div
+                  key="results"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.18 }}
+                  className="min-h-[300px] space-y-4"
+                >
+                  {isLoadingRoundScores || isLoadingInterviewAnalytics ? (
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#96C2DB]/40 bg-[#E5EDF1]/30 p-12 text-center">
+                      <RefreshCw className="mb-3 size-10 animate-spin text-[#96C2DB]/40" />
+                      <p className="font-semibold text-[#2a6080]/60">
+                        Loading final evaluation data...
+                      </p>
+                    </div>
+                  ) : candidateRoundScores.length > 0 ? (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl border border-[#96C2DB]/35 bg-white p-5 shadow-sm">
+                        <h3 className="mb-4 text-lg font-bold text-[#1a3a4a]">Final Result Aggregation</h3>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <div className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/30 p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2a6080]/60">Round Average</p>
+                            <p className="mt-1 text-2xl font-black text-[#1a3a4a]">
+                              {averageRoundScore !== null ? `${averageRoundScore}%` : "N/A"}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/30 p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2a6080]/60">TR Interview Score</p>
+                            <p className="mt-1 text-2xl font-black text-[#1a3a4a]">
+                              {trInterviewScore !== null ? `${Math.round(trInterviewScore)}%` : "N/A"}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/30 p-3">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#2a6080]/60">Final Hiring Score</p>
+                            <p className={`mt-1 text-2xl font-black ${aggregatedFinalScore !== null ? aggregatedScoreToken.text : "text-[#1a3a4a]"}`}>
+                              {aggregatedFinalScore !== null ? `${aggregatedFinalScore}%` : "N/A"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 rounded-xl border border-[#96C2DB]/25 bg-[#E5EDF1]/25 p-3">
+                          <p className="text-xs text-[#2a6080]">
+                            Final score uses weighted aggregation: 70% round average + 30% TR interview analytics.
+                          </p>
+                          {latestTrMeeting ? (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#2a6080]/80">
+                              <Badge className="border border-[#96C2DB]/35 bg-white text-[#1a3a4a]">
+                                Confidence: {trConfidenceScore !== null ? `${Math.round(trConfidenceScore)}%` : "N/A"}
+                              </Badge>
+                              <Badge className="border border-[#96C2DB]/35 bg-white text-[#1a3a4a]">
+                                Eye Contact: {trEyeContactScore !== null ? `${Math.round(trEyeContactScore)}%` : "N/A"}
+                              </Badge>
+                              <Badge className="border border-[#96C2DB]/35 bg-white text-[#1a3a4a]">
+                                Status: {(latestTrMeeting.meetingStatus ?? "scheduled").toUpperCase()}
+                              </Badge>
+                              <Badge className="border border-red-200 bg-red-50 text-red-700">
+                                Fullscreen Warnings: {latestTrMeeting.fullscreenWarnings ?? 0}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <p className="mt-2 text-xs text-[#2a6080]/70">TR interview analytics not available yet.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-[#E5EDF1] bg-white p-6 shadow-sm">
+                        <h3 className="mb-4 text-lg font-bold text-[#1a3a4a]">Interview Round Scores</h3>
+                        <div className="space-y-3">
+                          {candidateRoundScores
+                            .sort((a, b) => a.roundIndex - b.roundIndex)
+                            .map((round) => {
+                              const tok = scoreTokens(round.percentage);
+                              return (
+                                <div key={round.id} className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/30 p-4">
+                                  <div className="flex items-center justify-between mb-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-semibold text-[#1a3a4a]">{round.roundName}</span>
+                                      <button 
+                                        onClick={() => handleDeleteRoundScore(round.id)}
+                                        className="text-red-400 hover:text-red-600 transition-colors p-1"
+                                        title="Delete this result"
+                                      >
+                                        <Trash2 className="size-3.5" />
+                                      </button>
+                                    </div>
+                                    <span className={`text-sm font-bold ${tok.text}`}>
+                                      {round.correctAnswers}/{round.totalQuestions} ({round.percentage}%)
+                                    </span>
+                                  </div>
+                                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5EDF1]">
+                                    <div
+                                      className={`h-full rounded-full ${tok.bar}`}
+                                      style={{ width: `${round.percentage}%` }}
+                                    />
+                                  </div>
+                                  <p className="mt-2 text-xs text-[#2a6080]/60">
+                                    Completed: {new Date(round.completedAt).toLocaleString()}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        <div className="mt-6 flex flex-col gap-3">
+                          <button 
+                            className="w-full px-5 py-3 rounded-xl font-bold transition-all duration-200 shadow-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:shadow-md active:scale-[0.98] flex items-center justify-center"
+                            onClick={handleResetAllScores}
+                          >
+                            <RefreshCw className="mr-2 size-4" />
+                            Reset Results & Give Reattempt
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : activeResume.results ? (
+                    <div className="rounded-2xl border border-[#E5EDF1] bg-white p-6 shadow-sm">
+                      <h3 className="mb-2 text-lg font-bold text-[#1a3a4a]">Interview Results</h3>
+                      <div className="mb-2 text-sm text-[#2a6080]">
+                        <strong>Completed At:</strong> {new Date(activeResume.results.completedAt).toLocaleString()}
+                      </div>
+                      <div className="mb-2 text-sm text-[#2a6080]">
+                        <strong>Total Score:</strong> {activeResume.results.totalCorrect} / {activeResume.results.totalQuestions} ({activeResume.results.percentage}%)
+                      </div>
+                      <div className="mb-2 text-sm text-[#2a6080]">
+                        <strong>Round Scores:</strong>
+                        <ul className="ml-4 list-disc">
+                          {Array.isArray(activeResume.results.roundScores) && activeResume.results.roundScores.map((round: { roundName: string; correct: number; total: number }, idx: number) => (
+                            <li key={idx}>
+                              <span className="font-medium">{round.roundName}:</span> {round.correct} / {round.total}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#96C2DB]/40 bg-[#E5EDF1]/30 p-12 text-center">
+                      <ListChecks className="mb-3 size-10 text-[#96C2DB]/40" />
+                      <p className="font-semibold text-[#2a6080]/60">
+                        No results available
+                      </p>
+                      <p className="mt-1 text-sm text-[#2a6080]/40">
+                        This candidate has not completed the interview yet.
+                      </p>
+                    </div>
+                  )}
+                </motion.div>
+              )}
             </AnimatePresence>
           </div>
 
-          {/* Sticky Actions Footer */}
+          {/* ── STICKY ACTIONS BAR ── */}
           <div className="sticky bottom-0 left-0 right-0 border-t border-[#E5EDF1] bg-white px-6 py-4 shadow-lg">
             <div className="mb-2">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#2a6080]/60">
@@ -1246,9 +2504,10 @@ export default function HRDashboard({
                     {activeResume.authorizationStatus !== "pending" && (
                       <CandidateActionBtn
                         icon={Calendar}
-                        label="Schedule"
+                        label={isSchedulingInterview ? "Scheduling…" : "Schedule Interview"}
                         variant="accent"
-                        onClick={() => selectForInterview(activeResume.id)}
+                        disabled={isSchedulingInterview}
+                        onClick={() => void scheduleInterviewAutomation(activeResume.id)}
                       />
                     )}
                   </>
@@ -1260,6 +2519,14 @@ export default function HRDashboard({
                   variant="danger"
                   disabled={activeResume.status === "rejected"}
                   onClick={() => rejectCandidate(activeResume.id)}
+                />
+              )}
+              {activeResume.status === "rejected" && (
+                <CandidateActionBtn
+                  icon={RefreshCw}
+                  label="Move to Applied"
+                  variant="secondary"
+                  onClick={() => moveCandidateToApplied(activeResume.id)}
                 />
               )}
               <CandidateActionBtn
@@ -1295,7 +2562,12 @@ export default function HRDashboard({
         </aside>
 
         {/* Main content */}
-        <main className="overflow-x-hidden p-3 sm:p-6 lg:ml-64 lg:p-8 xl:p-10">
+        <main
+          className={`overflow-x-hidden lg:ml-64 ${activeMenu === "settings"
+            ? "pt-0 pb-3 px-3 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8 xl:px-10 xl:pb-10"
+            : "p-3 sm:p-6 lg:p-8 xl:p-10"
+            }`}
+        >
           {/* Mobile topbar */}
           <div className="mb-4 flex items-center justify-between lg:hidden">
             <div className="flex items-center gap-2">
@@ -1405,21 +2677,10 @@ export default function HRDashboard({
                         </div>
                       )}
                     </div>
-                    <Select
-                      value={locationFilter}
-                      onValueChange={(v) =>
-                        setLocationFilter(v as "all" | "remote" | "onsite")
-                      }
-                    >
-                      <SelectTrigger className="h-11 w-full rounded-xl !border-[#96C2DB]/40 !bg-[#E5EDF1]/40 text-sm !text-[#1a3a4a] lg:w-[170px]">
-                        <SelectValue placeholder="All Locations" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Locations</SelectItem>
-                        <SelectItem value="remote">Remote</SelectItem>
-                        <SelectItem value="onsite">On-site</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <div
+                      aria-hidden="true"
+                      className="hidden h-11 lg:block lg:w-[170px]"
+                    />
                     <Button
                       type="button"
                       variant="ghost"
@@ -1430,116 +2691,90 @@ export default function HRDashboard({
                       <RefreshCw className={`mr-2 size-4 ${isRefreshing ? "animate-spin" : ""}`} />
                       Refresh
                     </Button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#96C2DB]/30 bg-white px-4 py-4 shadow-sm sm:px-5">
-                <div className="flex flex-col items-start justify-between gap-3 lg:flex-row lg:items-center">
-                  <p className="text-sm font-medium text-[#2a6080]">
-                    Showing{" "}
-                    <span className="font-black text-[#1a3a4a]">
-                      {viewMode === "board"
-                        ? visibleBoardCount
-                        : filteredResumes.length}
-                    </span>{" "}
-                    profiles
-                    {viewMode === "board" && hiddenInBoardCount > 0 && (
-                      <span className="ml-1.5 text-xs text-[#2a6080]/50">
-                        ({hiddenInBoardCount} hidden)
-                      </span>
-                    )}
-                  </p>
-                  <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
-                    <Tabs
-                      className="w-full lg:w-auto"
-                      value={statusFilter}
-                      onValueChange={(v) =>
-                        setStatusFilter(v as CandidateStatusFilter)
-                      }
-                    >
-                      <TabsList className="h-auto w-full max-w-full justify-start gap-1 overflow-x-auto rounded-xl border border-[#96C2DB]/30 !bg-[#E5EDF1]/40 p-1 lg:w-auto">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="h-11 w-full rounded-xl border border-[#96C2DB]/40 !bg-[#E5EDF1]/40 !text-[#1a3a4a] hover:!bg-[#E5EDF1] lg:w-auto"
+                        >
+                          <SlidersHorizontal className="mr-2 size-4" />
+                          Filters
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-56 border border-[#96C2DB]/30 bg-white"
+                      >
+                        <DropdownMenuLabel className="text-[#1a3a4a]">
+                          Candidate Status
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuCheckboxItem
+                          checked={allStatusesSelected}
+                          onCheckedChange={(checked) =>
+                            setAllStatusFilters(checked === true)
+                          }
+                          className="text-[#2a6080]"
+                        >
+                          All statuses
+                        </DropdownMenuCheckboxItem>
                         {(
                           [
-                            { v: "pending", l: "Pending" },
-                            { v: "selected", l: "Scheduled" },
-                            { v: "interview_completed", l: "Completed" },
-                            { v: "all", l: "All" },
+                            "pending",
+                            "selected",
+                            "interview_completed",
+                            "rejected",
                           ] as const
-                        ).map(({ v, l }) => (
-                          <TabsTrigger
-                            key={v}
-                            value={v}
-                            className="shrink-0 rounded-xl border border-[#96C2DB]/30 !bg-[#E5EDF1]/40 px-3 py-1.5 text-xs text-[#2a6080] hover:bg-[#E5EDF1] data-[state=active]:!border-[#1a3a4a] data-[state=active]:!bg-[#1a3a4a] data-[state=active]:!text-white"
+                        ).map((status) => (
+                          <DropdownMenuCheckboxItem
+                            key={status}
+                            checked={statusFilter.includes(status)}
+                            onCheckedChange={(checked) =>
+                              toggleStatusFilter(status, checked === true)
+                            }
+                            className="text-[#2a6080]"
                           >
-                            {l}
-                          </TabsTrigger>
+                            {getStatusLabel(status)}
+                          </DropdownMenuCheckboxItem>
                         ))}
-                      </TabsList>
-                    </Tabs>
-
-                    <div className="hidden h-5 w-px bg-[#96C2DB]/30 lg:block" />
-
-                    <Select
-                      value={sortOption}
-                      onValueChange={(v) => setSortOption(v as CandidateSort)}
-                    >
-                      <SelectTrigger className="h-10 w-full rounded-xl border-[#96C2DB]/30 !bg-[#E5EDF1]/40 text-xs font-medium !text-[#1a3a4a] lg:h-9 lg:w-[140px]">
-                        <SelectValue placeholder="Sort" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="newest">Newest</SelectItem>
-                        <SelectItem value="oldest">Oldest</SelectItem>
-                        <SelectItem value="best_match">Best Match</SelectItem>
-                        <SelectItem value="highest_ats">Highest ATS</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    <ToggleGroup
-                      type="single"
-                      value={viewMode}
-                      onValueChange={(v) =>
-                        v && setViewMode(v as "list" | "board")
-                      }
-                      className="w-full justify-start lg:w-auto"
-                    >
-                      {[
-                        {
-                          val: "list",
-                          label: "List view",
-                          path: "M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z",
-                          filled: false,
-                        },
-                        {
-                          val: "board",
-                          label: "Board view",
-                          path: "M3 13h2v8H3zm4-8h2v16H7zm4-2h2v18h-2zm4 4h2v14h-2zm4-2h2v16h-2z",
-                          filled: true,
-                        },
-                      ].map(({ val, label, path, filled }) => (
-                        <ToggleGroupItem
-                          key={val}
-                          value={val}
-                          aria-label={label}
-                          variant="outline"
-                          className="size-10 rounded-xl border-[#96C2DB]/30 !bg-[#E5EDF1]/40 text-[#2a6080] hover:bg-[#E5EDF1] data-[state=on]:!border-[#1a3a4a] data-[state=on]:!bg-[#1a3a4a] data-[state=on]:!text-white lg:size-9"
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-[#1a3a4a]">
+                          Sort By
+                        </DropdownMenuLabel>
+                        <DropdownMenuRadioGroup
+                          value={sortOption}
+                          onValueChange={(value) =>
+                            setSortOption(value as CandidateSort)
+                          }
                         >
-                          <svg
-                            className="size-4"
-                            fill={filled ? "currentColor" : "none"}
-                            stroke={filled ? "none" : "currentColor"}
-                            viewBox="0 0 24 24"
+                          <DropdownMenuRadioItem
+                            value="newest"
+                            className="text-[#2a6080]"
                           >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={filled ? undefined : 2}
-                              d={path}
-                            />
-                          </svg>
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
+                            Newest
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem
+                            value="oldest"
+                            className="text-[#2a6080]"
+                          >
+                            Oldest
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem
+                            value="best_match"
+                            className="text-[#2a6080]"
+                          >
+                            Best Match
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem
+                            value="highest_ats"
+                            className="text-[#2a6080]"
+                          >
+                            Highest ATS
+                          </DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </div>
@@ -1564,6 +2799,32 @@ export default function HRDashboard({
                   className="h-11 rounded-xl bg-[#1a3a4a] px-6 text-white hover:bg-[#2a5a70]"
                 >
                   <Plus className="mr-2 size-4" /> Create Job
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {activeMenu === "my-meetings" && (
+            <div className="mb-6 rounded-2xl border border-[#96C2DB]/30 bg-white px-6 py-5 shadow-sm">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h1 className="text-2xl font-black tracking-tight text-[#1a3a4a] sm:text-3xl">
+                    My meetings
+                  </h1>
+                  <p className="mt-1 text-sm text-[#2a6080]/70">
+                    Scheduled Zoom interviews synced with Google Calendar. Edit a meeting to
+                    update Zoom, your calendar, and notify the candidate.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void loadMeetings()}
+                  disabled={meetingsLoading}
+                  className="h-11 rounded-xl border border-[#96C2DB]/40 !bg-[#E5EDF1]/40 !text-[#1a3a4a] hover:!bg-[#E5EDF1]"
+                >
+                  <RefreshCw className={`mr-2 size-4 ${meetingsLoading ? "animate-spin" : ""}`} />
+                  Refresh
                 </Button>
               </div>
             </div>
@@ -1607,212 +2868,79 @@ export default function HRDashboard({
                       actionLabel="Clear filters"
                       onAction={() => {
                         setSearchQuery("");
-                        setStatusFilter("all");
+                        setStatusFilter([
+                          "pending",
+                          "selected",
+                          "interview_completed",
+                          "rejected",
+                        ]);
                         setSortOption("newest");
-                        setViewMode("list");
                       }}
                     />
                   </div>
                 </div>
-              ) : viewMode === "list" ? (
-                <div className="space-y-4">
-                  {groupedResumes.map((group, gi) => (
-                    <motion.section
-                      key={group.jobRole}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.22, delay: gi * 0.05 }}
-                      className="overflow-hidden rounded-2xl border border-[#96C2DB]/30 bg-white shadow-sm"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EDF1] bg-[#E5EDF1]/60 px-4 py-3 sm:px-5">
-                        <div>
-                          <p className="font-bold text-[#1a3a4a]">
-                            {group.jobRole.toUpperCase()}
-                          </p>
-                          <p className="text-xs text-[#2a6080]/60">
-                            {group.candidates.length} candidate(s)
-                          </p>
-                        </div>
-                        {typeof group.requiredAts === "number" && (
-                          <Badge className="border border-slate-200 bg-white text-xs font-semibold text-slate-700">
-                            Required ATS {group.requiredAts}%
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="divide-y divide-[#E5EDF1]">
-                        {group.candidates.map((resume) => {
-                          const rej = resume.status === "rejected";
-                          return (
-                            <motion.button
-                              key={resume.id}
-                              onClick={() => openResume(resume)}
-                              whileHover={{ y: -1 }}
-                              className={`group flex w-full cursor-pointer flex-col items-start justify-between gap-3 px-4 py-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96C2DB] sm:flex-row sm:items-center sm:gap-4 sm:px-5 ${rej
-                                  ? "bg-[#E5EDF1]/30 hover:bg-[#E5EDF1]/50"
-                                  : "bg-white hover:bg-[#E5EDF1]/30"
-                                }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-3">
-                                  <Avatar
-                                    className={`size-10 rounded-xl border ${rej
-                                        ? "border-[#96C2DB]/20 opacity-50"
-                                        : "border-[#96C2DB]/40"
-                                      }`}
-                                  >
-                                    <AvatarImage
-                                      src={resume.profilePhotoUrl}
-                                      alt={resume.candidateName}
-                                      className="rounded-xl object-cover"
-                                    />
-                                    <AvatarFallback
-                                      className={`rounded-xl text-sm font-bold ${rej
-                                          ? "bg-[#96C2DB]/15 text-[#1a3a4a]/45"
-                                          : "bg-[#96C2DB]/20 text-[#1a3a4a]"
-                                        }`}
-                                    >
-                                      {resume.candidateName.charAt(0)}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <div className="min-w-0">
-                                    <p
-                                      className={`truncate text-sm font-semibold ${rej ? "text-[#2a6080]/40" : "text-[#1a3a4a]"}`}
-                                    >
-                                      {resume.candidateName}
-                                    </p>
-                                    <p
-                                      className={`truncate text-xs ${rej ? "text-[#2a6080]/30" : "text-[#2a6080]/70"}`}
-                                    >
-                                      {resume.email}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end sm:gap-2">
-                                <Badge
-                                  className="whitespace-nowrap border border-slate-300 bg-white text-[11px] font-semibold text-slate-600 sm:text-xs"
-                                >
-                                  Match {resume.suitability}%
-                                </Badge>
-                                <Badge
-                                  className={`whitespace-nowrap text-[11px] font-semibold sm:text-xs ${resume.atsScore >= ATS_THRESHOLD
-                                      ? "border border-transparent bg-[#96C2DB]/25 text-[#1a3a4a]"
-                                      : "border border-transparent bg-amber-100 text-amber-800"
-                                    }`}
-                                >
-                                  ATS {resume.atsScore}%
-                                </Badge>
-                                <Badge
-                                  className={`whitespace-nowrap text-[11px] font-semibold sm:text-xs ${getStatusBadgeClass(resume.status)}`}
-                                >
-                                  {getStatusLabel(resume.status)}
-                                </Badge>
-                                <ChevronRight className="ml-auto size-4 shrink-0 text-[#96C2DB]/60 transition-transform group-hover:translate-x-0.5 sm:ml-0.5" />
-                              </div>
-                            </motion.button>
-                          );
-                        })}
-                      </div>
-                    </motion.section>
-                  ))}
-                </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-                  {[
-                    {
-                      key: "pending",
-                      label: "Pending",
-                      accent: "bg-[#96C2DB] text-white",
-                      leftBorder: "border-l-[#96C2DB]",
-                    },
-                    {
-                      key: "selected",
-                      label: "Scheduled",
-                      accent: "bg-[#E5EDF1] text-[#2a6080] border border-[#96C2DB]/40",
-                      leftBorder: "border-l-[#96C2DB]",
-                    },
-                    {
-                      key: "interview_completed",
-                      label: "Completed",
-                      accent: "bg-[#E5EDF1] text-[#2a6080] border border-[#96C2DB]/40",
-                      leftBorder: "border-l-[#96C2DB]",
-                    },
-                  ].map((col, ci) => {
-                    const items = sortedCandidates.filter(
-                      (c) => c.status === col.key,
-                    );
-                    return (
-                      <motion.section
-                        key={col.key}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.22, delay: ci * 0.05 }}
-                        className="rounded-2xl border border-[#96C2DB]/30 bg-[#E5EDF1]/40 shadow-sm"
+                <>
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {paginatedCandidates.map((resume, ci) => (
+                      <CandidateGridCard
+                        key={`${resume.id}-${resume.status}`}
+                        candidate={resume}
+                        statusLabel={getStatusLabel(resume.status)}
+                        statusBadgeClass={getStatusBadgeClass(resume.status)}
+                        delay={ci * 0.04}
+                        onOpenDetails={() => openResume(resume)}
+                        onReject={() => rejectCandidate(resume.id)}
+                        onMoveToApplied={() => moveCandidateToApplied(resume.id)}
+                        onDelete={() => void deleteApplication(resume.id)}
+                      />
+                    ))}
+                  </div>
+
+                  {totalCandidatePages > 1 && (
+                    <div className="mt-3 flex items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCandidatesPage((prev) => Math.max(1, prev - 1))
+                        }
+                        disabled={candidatesPage === 1}
+                        className="rounded-lg px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        <div className="flex items-center justify-between border-b border-[#96C2DB]/20 px-4 py-3">
-                          <span
-                            className={`rounded-lg px-3 py-1 text-xs font-bold ${col.accent}`}
-                          >
-                            {col.label}
-                          </span>
-                          <span className="text-xs font-medium text-[#2a6080]/60">
-                            {items.length} candidate(s)
-                          </span>
-                        </div>
-                        <div className="space-y-2.5 p-3">
-                          {items.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-[#96C2DB]/30 bg-white px-3 py-6 text-center text-xs text-[#2a6080]/50">
-                              <Calendar className="mx-auto mb-2 size-4 text-[#96C2DB]/40" />
-                              No candidates
-                            </div>
-                          ) : (
-                            items.map((resume) => (
-                              <motion.button
-                                key={resume.id}
-                                onClick={() => openResume(resume)}
-                                whileHover={{ y: -2 }}
-                                className={`w-full rounded-xl border-l-4 border-y border-r bg-white p-3.5 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96C2DB] sm:p-4 ${col.leftBorder} border-y-[#E5EDF1] border-r-[#E5EDF1]`}
-                              >
-                                <div className="mb-2.5 flex items-center gap-3">
-                                  <Avatar className="size-9 rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]">
-                                    <AvatarImage
-                                      src={resume.profilePhotoUrl}
-                                      alt={resume.candidateName}
-                                      className="rounded-xl object-cover"
-                                    />
-                                    <AvatarFallback className="rounded-xl bg-[#E5EDF1] text-xs font-bold text-[#2a6080]">
-                                      {resume.candidateName.charAt(0)}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-[#1a3a4a]">
-                                      {resume.candidateName}
-                                    </p>
-                                    <p className="truncate text-xs text-[#2a6080]/60">
-                                      {resume.jobRole.toUpperCase()}
-                                    </p>
-                                  </div>
-                                </div>
-                                <p className="mb-2.5 truncate text-xs text-[#2a6080]/50">
-                                  {resume.email}
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  <Badge className="border border-emerald-200 bg-emerald-50 text-xs text-emerald-700">
-                                    Match {resume.suitability}%
-                                  </Badge>
-                                  <Badge className="border border-[#96C2DB]/40 bg-[#E5EDF1] text-xs text-[#2a6080]">
-                                    ATS {resume.atsScore}%
-                                  </Badge>
-                                </div>
-                              </motion.button>
-                            ))
-                          )}
-                        </div>
-                      </motion.section>
-                    );
-                  })}
-                </div>
+                        &lt;
+                      </button>
+                      {Array.from(
+                        { length: totalCandidatePages },
+                        (_, i) => i + 1,
+                      ).map((page) => (
+                        <button
+                          key={`candidate-page-${page}`}
+                          type="button"
+                          onClick={() => setCandidatesPage(page)}
+                          className={
+                            page === candidatesPage
+                              ? "rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                              : "rounded-lg px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100"
+                          }
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCandidatesPage((prev) =>
+                            Math.min(totalCandidatePages, prev + 1),
+                          )
+                        }
+                        disabled={candidatesPage === totalCandidatePages}
+                        className="rounded-lg px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        &gt;
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Completed interviews */}
@@ -1904,70 +3032,260 @@ export default function HRDashboard({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {jobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="rounded-xl border border-[#96C2DB]/30 bg-white p-4 shadow-sm"
-                    >
-                      <p className="font-bold text-[#1a3a4a]">
-                        {job.title.toUpperCase()}
-                      </p>
-                      <p className="mt-1 text-xs text-[#2a6080]/70">
-                        Required ATS: {job.requiredAts}%
-                      </p>
-                      <p className="truncate text-xs text-[#2a6080]/50">
-                        JD: {job.jdFileName}
-                      </p>
-                      {job.applyLink && (
-                        <>
-                          <p className="mt-2 text-[11px] font-medium uppercase tracking-wide text-[#2a6080]/50">
-                            Apply URL
-                          </p>
-                          <a
-                            href={job.applyLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-400 hover:text-[#2a6080]"
-                            title={job.applyLink}
-                          >
-                            <ExternalLink className="size-3 shrink-0" />
-                            <span className="truncate">{job.applyLink}</span>
-                          </a>
-                        </>
-                      )}
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="ghost"
-                            className="h-8 rounded-lg px-2.5 text-xs text-[#2a6080] hover:bg-[#96C2DB]/20"
-                            onClick={() => startEditJob(job)}
-                          >
-                            <Pencil className="mr-1 size-3" /> Edit
-                          </Button>
-                          {job.applyLink && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {paginatedJobs.map((job) => (
+                      <div
+                        key={job.id}
+                        className="rounded-xl border border-[#96C2DB]/30 bg-white p-4 shadow-sm"
+                      >
+                        <p className="font-bold text-[#1a3a4a]">
+                          {job.title.toUpperCase()}
+                        </p>
+                        <p className="mt-1 text-xs text-[#2a6080]/70">
+                          Required ATS: {job.requiredAts}%
+                        </p>
+                        <p className="truncate text-xs text-[#2a6080]/50">
+                          JD: {job.jdFileName}
+                        </p>
+                        {job.applyLink && (
+                          <>
+                            <p className="mt-2 text-[11px] font-medium uppercase tracking-wide text-[#2a6080]/50">
+                              Apply URL
+                            </p>
+                            <a
+                              href={job.applyLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-400 hover:text-[#2a6080]"
+                              title={job.applyLink}
+                            >
+                              <ExternalLink className="size-3 shrink-0" />
+                              <span className="truncate">{job.applyLink}</span>
+                            </a>
+                          </>
+                        )}
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               variant="ghost"
-                              className="h-8 rounded-lg bg-[#E5EDF1] px-2.5 text-xs text-[#2a6080] hover:bg-[#96C2DB]/30"
-                              onClick={() => {
-                                void navigator.clipboard.writeText(
-                                  job.applyLink ?? "",
-                                );
-                                toast.success("Apply link copied.");
-                              }}
+                              className="h-8 rounded-lg px-2.5 text-xs text-[#2a6080] hover:bg-[#96C2DB]/20"
+                              onClick={() => startEditJob(job)}
                             >
-                              <ExternalLink className="mr-1 size-3" /> Copy Link
+                              <Pencil className="mr-1 size-3" /> Edit
                             </Button>
-                          )}
+                            {job.applyLink && (
+                              <Button
+                                variant="ghost"
+                                className="h-8 rounded-lg bg-[#E5EDF1] px-2.5 text-xs text-[#2a6080] hover:bg-[#96C2DB]/30"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(
+                                    job.applyLink ?? "",
+                                  );
+                                  toast.success("Apply link copied.");
+                                }}
+                              >
+                                <ExternalLink className="mr-1 size-3" /> Copy Link
+                              </Button>
+                            )}
+                          </div>
+                          <Button
+                            variant="ghost"
+                            className="ml-auto h-8 rounded-lg bg-red-50 px-2.5 text-xs text-red-600 hover:bg-red-100"
+                            onClick={() => void deleteJobRole(job.id)}
+                          >
+                            <Trash2 className="mr-1 size-3" /> Delete
+                          </Button>
                         </div>
-                        <Button
-                          variant="ghost"
-                          className="ml-auto h-8 rounded-lg bg-red-50 px-2.5 text-xs text-red-600 hover:bg-red-100"
-                          onClick={() => void deleteJobRole(job.id)}
-                        >
-                          <Trash2 className="mr-1 size-3" /> Delete
-                        </Button>
                       </div>
+                    ))}
+                  </div>
+
+                  {totalJobPages > 1 && (
+                    <div className="mt-3 flex items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setJobsPage((prev) => Math.max(1, prev - 1))}
+                        disabled={jobsPage === 1}
+                        className="rounded-lg px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        &lt;
+                      </button>
+                      {Array.from({ length: totalJobPages }, (_, i) => i + 1).map((page) => (
+                        <button
+                          key={`job-page-${page}`}
+                          type="button"
+                          onClick={() => setJobsPage(page)}
+                          className={
+                            page === jobsPage
+                              ? "rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                              : "rounded-lg px-4 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100"
+                          }
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setJobsPage((prev) => Math.min(totalJobPages, prev + 1))
+                        }
+                        disabled={jobsPage === totalJobPages}
+                        className="rounded-lg px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        &gt;
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {activeMenu === "my-meetings" && (
+            <section className="space-y-4">
+              {meetingsLoading ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={`meet-skeleton-${i}`}
+                      className="rounded-xl border border-[#96C2DB]/30 bg-white p-4 shadow-sm"
+                    >
+                      <div className="mb-2 h-5 w-2/3 animate-pulse rounded bg-[#E5EDF1]/60" />
+                      <div className="mb-2 h-3 w-1/2 animate-pulse rounded bg-[#E5EDF1]/55" />
+                      <div className="h-14 animate-pulse rounded-xl bg-[#E5EDF1]/50" />
+                    </div>
+                  ))}
+                </div>
+              ) : meetings.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#96C2DB]/40 bg-white px-6 py-14 text-center shadow-sm">
+                  <Video className="mx-auto mb-3 size-8 text-[#96C2DB]/70" />
+                  <p className="text-sm font-semibold text-[#1a3a4a]">No meetings yet</p>
+                  <p className="mt-1 text-sm text-[#2a6080]/60">
+                    Schedule an interview from a candidate card (after authorization). The
+                    Meeting Schedular agent picks a free slot using your Google Calendar.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {([
+                    {
+                      key: "hr",
+                      title: "HR Interviews",
+                      description: "Final HR round meetings and follow-up discussions.",
+                      items: meetings.filter((m) => (m.interviewType ?? "hr").toLowerCase() !== "tr"),
+                    },
+                    {
+                      key: "tr",
+                      title: "TR Interviews",
+                      description: "Technical round meetings scheduled for shortlisted candidates.",
+                      items: meetings.filter((m) => (m.interviewType ?? "").toLowerCase() === "tr"),
+                    },
+                  ] as const).map((section) => (
+                    <div key={section.key} className="space-y-3">
+                      <div className="rounded-xl border border-[#96C2DB]/25 bg-white px-4 py-3 shadow-sm">
+                        <p className="text-sm font-bold text-[#1a3a4a]">{section.title}</p>
+                        <p className="text-xs text-[#2a6080]/65">{section.description}</p>
+                      </div>
+
+                      {section.items.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-[#96C2DB]/30 bg-white px-4 py-8 text-center text-sm text-[#2a6080]/65">
+                          No {section.title.toLowerCase()} scheduled yet.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                          {section.items.map((m) => (
+                            <Card
+                              key={m.id}
+                              className="border-[#96C2DB]/30 bg-white shadow-sm transition hover:border-[#96C2DB]/60"
+                            >
+                              <CardHeader className="pb-2">
+                                <CardTitle className="text-base font-bold text-[#1a3a4a] line-clamp-2">
+                                  {m.title}
+                                </CardTitle>
+                                <CardDescription className="text-xs text-[#2a6080]/70">
+                                  {m.candidateName} · {m.jobRole}
+                                </CardDescription>
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <Badge className="border border-[#96C2DB]/40 bg-[#E5EDF1] text-[#1a3a4a]">
+                                    {(m.interviewType ?? "hr").toUpperCase()} Round
+                                  </Badge>
+                                  <Badge className="border border-slate-200 bg-white text-slate-600">
+                                    {(m.meetingStatus ?? "scheduled").toUpperCase()}
+                                  </Badge>
+                                  {(m.fullscreenWarnings ?? 0) > 0 ? (
+                                    <Badge className="border border-red-200 bg-red-50 text-red-700">
+                                      {m.fullscreenWarnings} fullscreen warning(s)
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                              </CardHeader>
+                              <CardContent className="space-y-3 text-sm">
+                                <div className="flex items-start gap-2 text-[#2a6080]">
+                                  <Clock3 className="mt-0.5 size-4 shrink-0 text-[#96C2DB]" />
+                                  <div>
+                                    <p className="font-medium text-[#1a3a4a]">
+                                      {new Date(m.startAt).toLocaleString(undefined, {
+                                        dateStyle: "medium",
+                                        timeStyle: "short",
+                                      })}
+                                    </p>
+                                    <p className="text-xs text-[#2a6080]/60">{m.timezone}</p>
+                                  </div>
+                                </div>
+                                {m.zoomJoinUrl && (
+                                  <a
+                                    href={m.zoomJoinUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1f6f95] hover:underline"
+                                  >
+                                    <ExternalLink className="size-3.5" /> Open Zoom link
+                                  </a>
+                                )}
+                                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                                  {(m.interviewType ?? "hr").toLowerCase() === "tr" ? (
+                                    <Button
+                                      type="button"
+                                      disabled={openingPortalMeetingId !== null}
+                                      className="h-9 flex-1 rounded-lg bg-[#1a3a4a] text-white hover:bg-[#2a5a70]"
+                                      onClick={() => void openPortalInterviewRoom(m)}
+                                    >
+                                      {openingPortalMeetingId === m.id ? (
+                                        <>
+                                          <Loader2 className="mr-2 size-3.5 animate-spin" /> Preparing...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Video className="mr-2 size-3.5" /> Portal Room
+                                        </>
+                                      )}
+                                    </Button>
+                                  ) : null}
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="h-9 flex-1 rounded-lg border border-[#96C2DB]/40 text-[#2a6080] hover:bg-[#96C2DB]/15"
+                                    onClick={() => openMeetingEdit(m)}
+                                  >
+                                    <Pencil className="mr-2 size-3.5" /> Edit
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={deletingMeetingId === m.id}
+                                    className="h-9 flex-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60"
+                                    onClick={() => void confirmDeleteMeeting(m)}
+                                  >
+                                    <Trash2 className="mr-2 size-3.5" />
+                                    {deletingMeetingId === m.id ? "Cancelling…" : "Cancel meeting"}
+                                  </Button>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1984,23 +3302,574 @@ export default function HRDashboard({
                   Settings
                 </CardTitle>
                 <CardDescription className="text-[#2a6080]/60">
-                  Current ATS policy and interview pipeline controls.
+                  Interactive control center for automation, integrations, and
+                  scheduling defaults.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3 pt-5 text-sm">
-                <div className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/40 p-4 text-[#1a3a4a]">
-                  ATS rejection threshold is set to{" "}
-                  <span className="font-bold">{ATS_THRESHOLD}</span>.
+              <CardContent className="space-y-4 pt-5 text-sm">
+                <div className="rounded-xl border border-[#96C2DB]/35 bg-white p-4">
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[#1a3a4a]">
+                        ATS & Automation Rules
+                      </p>
+                      <p className="text-xs text-[#2a6080]/60">
+                        Control AI decision boundaries and automatic pipeline
+                        actions.
+                      </p>
+                    </div>
+                    <Badge className="bg-[#E5EDF1] text-[#1a3a4a]">
+                      Threshold {atsThresholdSetting}%
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[#1a3a4a]">Global ATS Rejection Threshold</Label>
+                      <span className="text-xs font-semibold text-[#2a6080]">
+                        {atsThresholdSetting}%
+                      </span>
+                    </div>
+                    <Slider
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={[atsThresholdSetting]}
+                      onValueChange={(value) => setAtsThresholdSetting(value[0] ?? ATS_THRESHOLD)}
+                      className="py-1 [&_[data-slot=slider-track]]:bg-slate-200 [&_[data-slot=slider-range]]:bg-[#1a3a4a] [&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:border-slate-300 [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-thumb]]:shadow-md [&_[data-slot=slider-thumb]]:ring-0"
+                    />
+                    <p className="text-xs text-[#2a6080]/60">
+                      Candidates below this score are treated as low fit.
+                    </p>
+                  </div>
+
+                  <div className="mt-4 space-y-3 rounded-lg border border-[#E5EDF1] bg-[#E5EDF1]/35 p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">
+                          Automatically reject candidates below threshold
+                        </p>
+                        <p className="text-xs text-[#2a6080]/60">
+                          Applies the rejection state without manual review.
+                        </p>
+                      </div>
+                      <label className="hr-settings-switch shrink-0 self-center" aria-label="Automatically reject candidates below threshold">
+                        <input
+                          type="checkbox"
+                          checked={autoRejectEnabled}
+                          onChange={(event) => setAutoRejectEnabled(event.target.checked)}
+                        />
+                        <span className="hr-settings-slider" />
+                      </label>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">
+                          Automatically generate credentials for candidates above the ATS threshold
+                        </p>
+                        <p className="text-xs text-[#2a6080]/60">
+                          High ATS candidates are auto-authorized and sent portal credentials.
+                        </p>
+                      </div>
+                      <label className="hr-settings-switch shrink-0 self-center" aria-label="Automatically generate credentials for candidates above ATS threshold">
+                        <input
+                          type="checkbox"
+                          checked={autoShortlistEnabled}
+                          onChange={(event) => setAutoShortlistEnabled(event.target.checked)}
+                        />
+                        <span className="hr-settings-slider" />
+                      </label>
+                    </div>
+                  </div>
                 </div>
-                <div className="rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]/40 p-4 text-[#1a3a4a]">
-                  Auto-mail and Zoom APIs are mocked in frontend and will be
-                  integrated in backend.
+
+                <div className="rounded-xl border border-[#96C2DB]/35 bg-white p-4">
+                  <div className="mb-4">
+                    <p className="text-sm font-semibold text-[#1a3a4a]">
+                      Integration Management
+                    </p>
+                    <p className="text-xs text-[#2a6080]/60">
+                      Configure Zoom and outbound email services for interview workflows.
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#E5EDF1] bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">Zoom Integration</p>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-[#2a6080]/70">
+                          <span
+                            className={`size-2.5 rounded-full ${zoomConnected ? "bg-emerald-500" : "bg-slate-400"
+                              }`}
+                          />
+                          {zoomConnected
+                            ? `Connected as ${zoomAccountEmail}`
+                            : "Disconnected"}
+                        </div>
+                      </div>
+                      {zoomConnected ? (
+                        <Button
+                          type="button"
+                          variant="dangerOutline"
+                          onClick={disconnectZoom}
+                        >
+                          Disconnect Zoom
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          disabled={isZoomConnecting}
+                          className="bg-[#1a3a4a] text-white hover:bg-[#2a5a70]"
+                          onClick={connectZoom}
+                        >
+                          {isZoomConnecting ? "Connecting..." : "Connect Zoom"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 rounded-lg border border-[#E5EDF1] bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">Google Calendar</p>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-[#2a6080]/70">
+                          <span
+                            className={`size-2.5 rounded-full ${googleCalendarConnected ? "bg-emerald-500" : "bg-slate-400"
+                              }`}
+                          />
+                          {googleCalendarConnected
+                            ? `Connected as ${googleCalendarAccountEmail}`
+                            : "Disconnected"}
+                        </div>
+                      </div>
+                      {googleCalendarConnected ? (
+                        <Button
+                          type="button"
+                          variant="dangerOutline"
+                          onClick={disconnectGoogleCalendar}
+                        >
+                          Disconnect Google Calendar
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          disabled={isGoogleCalendarConnecting}
+                          className="bg-[#1a3a4a] text-white hover:bg-[#2a5a70]"
+                          onClick={connectGoogleCalendar}
+                        >
+                          {isGoogleCalendarConnecting
+                            ? "Connecting..."
+                            : "Connect Google Calendar"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 rounded-lg border border-[#E5EDF1] p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-medium text-[#1a3a4a]">Email Configuration (SMTP)</p>
+                      <Button
+                        type="button"
+                        onClick={openSmtpModal}
+                        className="bg-black text-white hover:bg-black/90"
+                      >
+                        <Pencil className="mr-2 size-4" />
+                        Edit
+                      </Button>
+                    </div>
+
+                    <Dialog open={isSmtpModalOpen} onOpenChange={setIsSmtpModalOpen}>
+                      <DialogContent className="bg-white text-[#1a3a4a] sm:max-w-[640px]">
+                        <DialogHeader>
+                          <DialogTitle>Email Configuration (SMTP)</DialogTitle>
+                          <DialogDescription>
+                            Update SMTP settings used for candidate communication.
+                          </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="smtp-host" className="text-[#1a3a4a]">SMTP Host</Label>
+                            <Input
+                              id="smtp-host"
+                              value={smtpDraftHost}
+                              onChange={(event) => setSmtpDraftHost(event.target.value)}
+                              placeholder="smtp.gmail.com"
+                              className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="smtp-port" className="text-[#1a3a4a]">SMTP Port</Label>
+                            <Input
+                              id="smtp-port"
+                              value={smtpDraftPort}
+                              onChange={(event) => setSmtpDraftPort(event.target.value)}
+                              placeholder="587"
+                              className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="smtp-username" className="text-[#1a3a4a]">Username</Label>
+                            <Input
+                              id="smtp-username"
+                              value={smtpDraftUsername}
+                              onChange={(event) => setSmtpDraftUsername(event.target.value)}
+                              placeholder="hr@company.com"
+                              className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="smtp-password" className="text-[#1a3a4a]">Password / App Key</Label>
+                            <Input
+                              id="smtp-password"
+                              type="password"
+                              value={smtpDraftPassword}
+                              onChange={(event) => setSmtpDraftPassword(event.target.value)}
+                              placeholder="App password"
+                              className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                            />
+                          </div>
+                          <div className="space-y-1.5 sm:col-span-2">
+                            <Label htmlFor="smtp-from" className="text-[#1a3a4a]">From Address</Label>
+                            <Input
+                              id="smtp-from"
+                              value={smtpDraftFromAddress}
+                              onChange={(event) => setSmtpDraftFromAddress(event.target.value)}
+                              placeholder="noreply@company.com"
+                              className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                            />
+                          </div>
+                        </div>
+
+                        <DialogFooter className="mt-2">
+                          <Button
+                            type="button"
+                            onClick={closeSmtpModal}
+                            className="bg-red-600 text-white hover:bg-red-700"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={saveSmtpConfiguration}
+                            className="bg-black text-white hover:bg-black/90"
+                          >
+                            <CheckCircle2 className="mr-2 size-4" />
+                            Save Changes
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#96C2DB]/35 bg-white p-4">
+                  <div className="mb-3">
+                    <p className="text-sm font-semibold text-[#1a3a4a]">
+                      Interview Preferences
+                    </p>
+                    <p className="text-xs text-[#2a6080]/60">
+                      Set scheduling defaults used across the interview pipeline.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-[#1a3a4a]">
+                        Default Interview Duration
+                      </Label>
+                      <select
+                        value={defaultInterviewDuration}
+                        onChange={(event) => setDefaultInterviewDuration(event.target.value)}
+                        className="h-10 w-full rounded-md border border-[#96C2DB]/40 bg-white px-3 text-[#1a3a4a] shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96C2DB]/30"
+                      >
+                        <option value="15">15 mins</option>
+                        <option value="30">30 mins</option>
+                        <option value="45">45 mins</option>
+                        <option value="60">60 mins</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-[#1a3a4a]">
+                        Buffer Time
+                      </Label>
+                      <select
+                        value={interviewBufferTime}
+                        onChange={(event) => setInterviewBufferTime(event.target.value)}
+                        className="h-10 w-full rounded-md border border-[#96C2DB]/40 bg-white px-3 text-[#1a3a4a] shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96C2DB]/30"
+                      >
+                        <option value="0">None</option>
+                        <option value="5">5 mins</option>
+                        <option value="10">10 mins</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="company-timezone" className="text-[#1a3a4a]">
+                        Timezone
+                      </Label>
+                      <Input
+                        id="company-timezone"
+                        list="company-timezone-list"
+                        value={companyTimezone}
+                        onChange={(event) => setCompanyTimezone(event.target.value)}
+                        placeholder="Search timezone"
+                        className="border border-[#96C2DB]/40 bg-white text-[#1a3a4a] shadow-sm focus-visible:ring-2 focus-visible:ring-[#96C2DB]/30 transition-all duration-200"
+                      />
+                      <datalist id="company-timezone-list">
+                        {timezoneOptions.map((tz) => (
+                          <option key={tz} value={tz} />
+                        ))}
+                      </datalist>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#96C2DB]/30 bg-white p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[#1a3a4a]">
+                        User Credentials
+                      </p>
+                      <p className="text-xs text-[#2a6080]/60">
+                        Manage the HR account email and password.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={openCredentialsModal}
+                      className="bg-black text-white hover:bg-black/90"
+                    >
+                      <Pencil className="mr-2 size-4" />
+                      Edit
+                    </Button>
+                  </div>
+
+                  <Dialog
+                    open={isCredentialsModalOpen}
+                    onOpenChange={setIsCredentialsModalOpen}
+                  >
+                    <DialogContent className="bg-white text-[#1a3a4a] sm:max-w-[640px]">
+                      <DialogHeader>
+                        <DialogTitle>User Credentials</DialogTitle>
+                        <DialogDescription>
+                          Update HR account email and password.
+                        </DialogDescription>
+                      </DialogHeader>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="settings-email" className="text-[#1a3a4a]">
+                            Account Email
+                          </Label>
+                          <Input
+                            id="settings-email"
+                            value={credentialDraftEmail}
+                            onChange={(event) => setCredentialDraftEmail(event.target.value)}
+                            placeholder="hr@company.com"
+                            className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="settings-current-password" className="text-[#1a3a4a]">
+                            Current Password
+                          </Label>
+                          <Input
+                            id="settings-current-password"
+                            type="password"
+                            value={credentialDraftCurrentPassword}
+                            onChange={(event) => setCredentialDraftCurrentPassword(event.target.value)}
+                            placeholder="Enter current password"
+                            className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="settings-new-password" className="text-[#1a3a4a]">
+                            New Password
+                          </Label>
+                          <Input
+                            id="settings-new-password"
+                            type="password"
+                            value={credentialDraftNewPassword}
+                            onChange={(event) => setCredentialDraftNewPassword(event.target.value)}
+                            placeholder="At least 8 characters"
+                            className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="settings-confirm-password" className="text-[#1a3a4a]">
+                            Confirm Password
+                          </Label>
+                          <Input
+                            id="settings-confirm-password"
+                            type="password"
+                            value={credentialDraftConfirmPassword}
+                            onChange={(event) => setCredentialDraftConfirmPassword(event.target.value)}
+                            placeholder="Re-enter new password"
+                            className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
+                          />
+                        </div>
+                      </div>
+
+                      <DialogFooter className="mt-2">
+                        <Button
+                          type="button"
+                          onClick={closeCredentialsModal}
+                          className="bg-red-600 text-white hover:bg-red-700"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => void saveCredentials()}
+                          disabled={isSavingCredentials}
+                          className="bg-black text-white hover:bg-black/90"
+                        >
+                          <CheckCircle2 className="mr-2 size-4" />
+                          {isSavingCredentials ? "Saving..." : "Save Changes"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
+                  <div className="mb-3">
+                    <p className="text-sm font-semibold text-red-700">Danger Zone</p>
+                    <p className="text-xs text-red-600/80">
+                      Destructive actions are permanent. Proceed carefully.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-white p-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">Reset Pipeline</p>
+                        <p className="text-xs text-[#2a6080]/65">
+                          Clear all candidate records from the active pipeline.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="bg-white border-red-300 text-red-600 hover:bg-red-50"
+                        onClick={resetPipelineData}
+                      >
+                        Reset Pipeline
+                      </Button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-white p-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#1a3a4a]">Delete Workspace</p>
+                        <p className="text-xs text-[#2a6080]/65">
+                          Delete the company workspace and sign out immediately.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        className="bg-red-600 text-white hover:bg-red-700"
+                        onClick={deleteWorkspace}
+                      >
+                        Delete Workspace
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           )}
         </main>
       </div>
+
+      {activePortalMeeting ? (
+        <PortalInterviewRoom
+          meeting={activePortalMeeting}
+          participantType="hr"
+          talkingPoints={portalTalkingPoints}
+          onClose={() => {
+            void closePortalInterviewRoom();
+          }}
+          onFullscreenWarning={() => {
+            void reportInterviewWarning(activePortalMeeting.id, { actor: "candidate", reason: "fullscreen-exit" });
+            toast.warn(`Candidate fullscreen alert: ${activePortalMeeting.candidateName}`);
+          }}
+          onComplete={() => {
+            // Keep confidence/eye-contact sourced from candidate feed only.
+            void saveInterviewAnalytics(activePortalMeeting.id, {
+              source: "hr",
+            });
+            void closePortalInterviewRoom();
+          }}
+        />
+      ) : null}
+
+      <Dialog
+        open={meetingEditOpen}
+        onOpenChange={(open) => {
+          setMeetingEditOpen(open);
+          if (!open) setEditingMeeting(null);
+        }}
+      >
+        <DialogContent className="border-[#96C2DB]/30 bg-white text-[#1a3a4a] sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>Edit meeting</DialogTitle>
+            <DialogDescription className="text-[#2a6080]/70">
+              Updates Zoom, Google Calendar, and email — the candidate receives the same Zoom link.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="meet-start">Start</Label>
+              <Input
+                id="meet-start"
+                type="datetime-local"
+                value={editStartLocal}
+                onChange={(e) => setEditStartLocal(e.target.value)}
+                className="!border-[#96C2DB]/40"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="meet-end">End</Label>
+              <Input
+                id="meet-end"
+                type="datetime-local"
+                value={editEndLocal}
+                onChange={(e) => setEditEndLocal(e.target.value)}
+                className="!border-[#96C2DB]/40"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="meet-tz">Timezone (IANA)</Label>
+              <Input
+                id="meet-tz"
+                value={editTz}
+                onChange={(e) => setEditTz(e.target.value)}
+                placeholder="UTC or America/New_York"
+                className="!border-[#96C2DB]/40"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="ghost" onClick={() => setMeetingEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="bg-[#1a3a4a] text-white hover:bg-[#2a5a70]"
+              disabled={isSavingMeetingEdit}
+              onClick={() => void saveMeetingEdit()}
+            >
+              {isSavingMeetingEdit ? "Saving…" : "Save changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Job modal ── */}
       <Dialog
@@ -2010,91 +3879,328 @@ export default function HRDashboard({
           if (!open) resetJobModalState();
         }}
       >
-        <DialogContent className="border-[#96C2DB]/30 bg-white text-[#1a3a4a]">
-          <DialogHeader>
-            <DialogTitle className="text-[#1a3a4a]">
+        <DialogContent className="flex max-h-[92vh] w-[98vw] max-w-[98vw] flex-col overflow-hidden border-[#96C2DB]/30 bg-white p-0 text-[#1a3a4a] sm:max-w-[1420px]">
+          <DialogHeader className="shrink-0 border-b border-[#96C2DB]/20 px-6 py-5">
+            <DialogTitle>
               {jobModalMode === "create" ? "Create Job" : "Edit Job"}
             </DialogTitle>
             <DialogDescription className="text-[#2a6080]/60">
-              Fill in role details and upload JD.
+              Fill in role details, upload the JD, and optionally add bulk resumes.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5 py-1">
-            <div className="space-y-2">
-              <Label htmlFor="job-role" className="text-[#1a3a4a]">
-                Job Role *
-              </Label>
-              <Input
-                id="job-role"
-                value={jobTitle}
-                onChange={(e) => setJobTitle(e.target.value)}
-                placeholder="e.g., Frontend Engineer"
-                className="!border-[#96C2DB]/40 focus-visible:!ring-[#96C2DB]/30"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="job-ats" className="text-[#1a3a4a]">
-                Required ATS Match (%)
-              </Label>
-              <div className="relative">
+
+          <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 lg:flex-row">
+            <div className="flex w-full flex-col space-y-6 lg:w-[55%]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Role Details</h3>
+
+              <div className="space-y-2">
+                <Label htmlFor="job-role">Job Role *</Label>
                 <Input
-                  id="job-ats"
-                  value={jobAts}
-                  onChange={(e) => setJobAts(e.target.value)}
-                  type="number"
-                  min={0}
-                  max={100}
-                  className="!border-[#96C2DB]/40 pr-8 focus-visible:!ring-[#96C2DB]/30"
+                  id="job-role"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  placeholder="e.g., Frontend Engineer"
+                  className="!border-[#96C2DB]/40 focus-visible:!border-[#1a3a4a]"
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[#2a6080]/60">
-                  %
-                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="job-department">Department</Label>
+                  <select
+                    id="job-department"
+                    value={jobDepartment}
+                    onChange={(e) => setJobDepartment(e.target.value)}
+                    className="h-10 w-full rounded-md border border-[#96C2DB]/40 bg-white px-3 text-sm text-[#1a3a4a] outline-none transition focus:border-[#1a3a4a] focus:ring-2 focus:ring-[#1a3a4a]/10"
+                  >
+                    <option value="Engineering">Engineering</option>
+                    <option value="Design">Design</option>
+                    <option value="Product">Product</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="job-location">Location</Label>
+                  <Input
+                    id="job-location"
+                    placeholder="Remote / City"
+                    value={jobLocation}
+                    onChange={(e) => setJobLocation(e.target.value)}
+                    className="!border-[#96C2DB]/40"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Work Type</Label>
+                <div className="flex flex-wrap gap-2">
+                  {(["Full-time", "Part-time", "Contract"] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      className={
+                        jobWorkType === type
+                          ? "rounded-lg border border-[#1a3a4a] bg-[#1a3a4a] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#2a5a70]"
+                          : "rounded-lg border border-[#96C2DB]/60 bg-white px-4 py-2 font-semibold text-[#2a6080] transition-colors hover:bg-[#E5EDF1]/40"
+                      }
+                      onClick={() => setJobWorkType(type)}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Experience (yrs)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    placeholder="Min"
+                    value={jobExperienceMin}
+                    onChange={(e) => setJobExperienceMin(e.target.value)}
+                    className="!border-[#96C2DB]/40"
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Max"
+                    value={jobExperienceMax}
+                    onChange={(e) => setJobExperienceMax(e.target.value)}
+                    className="!border-[#96C2DB]/40"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Salary Range (optional)</Label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <select
+                    value={jobSalaryCurrency}
+                    onChange={(e) => setJobSalaryCurrency(e.target.value)}
+                    className="h-10 w-full rounded-md border border-[#96C2DB]/40 bg-white px-3 text-sm text-[#1a3a4a] outline-none transition focus:border-[#1a3a4a] focus:ring-2 focus:ring-[#1a3a4a]/10"
+                  >
+                    <option value="USD">USD</option>
+                    <option value="INR">INR</option>
+                  </select>
+                  <Input
+                    placeholder="Min"
+                    type="number"
+                    value={jobSalaryMin}
+                    onChange={(e) => setJobSalaryMin(e.target.value)}
+                    className="!border-[#96C2DB]/40"
+                  />
+                  <Input
+                    placeholder="Max"
+                    type="number"
+                    value={jobSalaryMax}
+                    onChange={(e) => setJobSalaryMax(e.target.value)}
+                    className="!border-[#96C2DB]/40"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Required ATS Match (%)</Label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={jobAts}
+                    onChange={(e) => setJobAts(Number(e.target.value))}
+                    className="job-ats-slider h-2 w-full cursor-pointer appearance-none rounded-full"
+                    style={{
+                      background: `linear-gradient(to right, #1a3a4a 0%, #1a3a4a ${jobAts}%, #e2e8f0 ${jobAts}%, #e2e8f0 100%)`,
+                    }}
+                  />
+                  <span className="w-12 text-right text-sm">{jobAts}%</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="job-deadline">Application Deadline</Label>
+                <Input
+                  id="job-deadline"
+                  type="date"
+                  value={jobApplicationDeadline}
+                  onChange={(e) => setJobApplicationDeadline(e.target.value)}
+                  className="!border-[#96C2DB]/40"
+                />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="job-jd" className="text-[#1a3a4a]">
-                JD PDF Upload{" "}
-                {jobModalMode === "create" ? "*" : "(optional)"}
-              </Label>
-              <input
-                id="job-jd"
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={(e) => handleJobFileSelect(e.target.files?.[0])}
-                className="hidden"
-              />
-              <Label
-                htmlFor="job-jd"
-                className="inline-flex h-10 cursor-pointer items-center rounded-xl border border-gray-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-gray-50"
-              >
-                Select PDF File
-              </Label>
-              {jobFileName && (
-                <p className="text-xs text-[#2a6080]/70">
-                  Selected: {jobFileName}
-                </p>
-              )}
+
+            <div className="flex w-full flex-col space-y-6 lg:w-[45%]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Interview &amp; Documents</h3>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label>Interview Rounds ({jobInterviewRounds.length})</Label>
+                  <button
+                    type="button"
+                    className="rounded-md px-3 py-1.5 text-sm font-semibold text-[#2a6080] transition-colors hover:bg-[#E5EDF1]/60"
+                    onClick={() =>
+                      setJobInterviewRounds([
+                        ...jobInterviewRounds,
+                        `Round ${jobInterviewRounds.length + 1}`,
+                      ])
+                    }
+                  >
+                    + Add Round
+                  </button>
+                </div>
+
+                <div className="modal-scroll space-y-2 max-h-[150px] overflow-y-auto pr-2">
+                  {jobInterviewRounds.map((roundName, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2 rounded-md border border-[#96C2DB]/30 px-2 py-2"
+                    >
+                      <span className="text-xs text-[#2a6080]/70">{idx + 1}.</span>
+                      <Input
+                        value={roundName}
+                        onChange={(e) => {
+                          const newRounds = [...jobInterviewRounds];
+                          newRounds[idx] = e.target.value;
+                          setJobInterviewRounds(newRounds);
+                        }}
+                        className="!border-[#96C2DB]/30"
+                      />
+                      <button
+                        type="button"
+                        className="inline-flex size-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        onClick={() => {
+                          const newRounds = [...jobInterviewRounds];
+                          newRounds.splice(idx, 1);
+                          setJobInterviewRounds(newRounds);
+                        }}
+                        disabled={jobInterviewRounds.length <= 1}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>
+                  JD PDF Upload {jobModalMode === "create" ? "*" : "(optional)"}
+                </Label>
+
+                <input
+                  ref={jobFileInputRef}
+                  type="file"
+                  accept=".pdf"
+                  className="hidden"
+                  onChange={(e) => handleJobFileSelect(e.target.files?.[0])}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => jobFileInputRef.current?.click()}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setIsJobDropzoneActive(true);
+                  }}
+                  onDragLeave={(event) => {
+                    event.preventDefault();
+                    setIsJobDropzoneActive(false);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setIsJobDropzoneActive(false);
+                    handleJobFileSelect(event.dataTransfer.files?.[0]);
+                  }}
+                  className={`flex min-h-[280px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed bg-white ${isJobDropzoneActive ? "border-[#2a6080]" : "border-[#96C2DB]/40"}`}
+                >
+                  <Upload className="size-5 text-[#2a6080]" />
+                  <p className="text-sm font-medium">Click or drag to upload</p>
+                  <p className="text-xs text-[#2a6080]/60">PDF up to 5MB</p>
+                  {jobFileName ? (
+                    <>
+                      <p className="mt-2 text-xs text-[#1a3a4a]/70">Selected: {jobFileName}</p>
+                      {jobUploadState === "uploading" ? (
+                        <p className="text-xs text-[#2a6080]/70">Uploading... {jobUploadProgress}%</p>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          resetSelectedJobFile();
+                        }}
+                        className="mt-1 rounded-md px-2.5 py-1 text-xs font-medium text-[#2a6080] transition-colors hover:bg-[#E5EDF1]/60"
+                      >
+                        Clear file
+                      </button>
+                    </>
+                  ) : null}
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Bulk Resumes (optional)</Label>
+
+                <input
+                  ref={jobBulkFileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  accept=".zip,.pdf,.txt"
+                  onChange={(e) => handleBulkResumeSelect(e.target.files)}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => jobBulkFileInputRef.current?.click()}
+                  className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#96C2DB]/40"
+                >
+                  <Upload className="size-5 text-[#2a6080]" />
+                  <p className="text-sm font-medium">Upload ZIP or multiple files</p>
+                  <p className="text-xs text-[#2a6080]/60">PDF / TXT / ZIP</p>
+                  {jobBulkFiles.length > 0 ? (
+                    <>
+                      <p className="mt-2 text-xs text-[#1a3a4a]/70">
+                        {jobBulkFiles.length} file{jobBulkFiles.length > 1 ? "s" : ""} selected
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          resetSelectedBulkResumeFiles();
+                        }}
+                        className="mt-1 rounded-md px-2.5 py-1 text-xs font-medium text-[#2a6080] transition-colors hover:bg-[#E5EDF1]/60"
+                      >
+                        Clear files
+                      </button>
+                    </>
+                  ) : null}
+                </button>
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              className="border border-gray-300 bg-white text-slate-700 hover:bg-gray-50"
+
+          <DialogFooter className="flex shrink-0 justify-end gap-3 border-t border-[#96C2DB]/20 px-6 py-5">
+            <button
+              type="button"
+              className="rounded-lg border border-[#96C2DB]/60 bg-white px-5 py-2.5 font-semibold text-[#2a6080] transition-colors hover:bg-[#E5EDF1]/40"
               onClick={() => setIsJobModalOpen(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </button>
+
+            <button
+              type="button"
               onClick={() => void saveJob()}
-              disabled={isSavingJob}
-              className="bg-[#1a3a4a] text-white hover:bg-[#2a5a70]"
+              disabled={isSavingJob || jobUploadState === "uploading"}
+              className="rounded-lg bg-[#1a3a4a] px-5 py-2.5 font-semibold text-white transition-colors hover:bg-[#2a5a70] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSavingJob
-                ? "Saving…"
+                ? "Saving..."
                 : jobModalMode === "create"
                   ? "Create Job"
                   : "Save Changes"}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2115,20 +4221,21 @@ export default function HRDashboard({
               {ATS_THRESHOLD}. Choose one action.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              className="border-amber-200 bg-white text-amber-700 hover:bg-amber-50"
+          <DialogFooter className="flex flex-col sm:flex-row gap-3">
+            <button
+              className="flex-1 px-5 py-2.5 rounded-xl font-bold transition-all duration-200 shadow-sm border border-amber-200 bg-white text-amber-700 hover:bg-amber-50 hover:shadow-md active:scale-[0.98] flex items-center justify-center"
               onClick={keepLowAtsResumes}
             >
+              <Pencil className="mr-2 size-4" />
               Review Manually
-            </Button>
-            <Button
-              className="bg-red-600 text-white hover:bg-red-700"
+            </button>
+            <button
+              className="flex-1 px-5 py-2.5 rounded-xl font-bold transition-all duration-200 shadow-sm border border-red-200 bg-red-600 text-white hover:bg-red-700 hover:shadow-md active:scale-[0.98] flex items-center justify-center"
               onClick={rejectLowAtsResumes}
             >
+              <Trash2 className="mr-2 size-4" />
               Reject All Low ATS
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2142,7 +4249,7 @@ export default function HRDashboard({
               Grant Portal Access
             </DialogTitle>
             <DialogDescription className="text-[#2a6080]/60">
-              Authorize {activeResume?.candidateName} for the assessment portal. 
+              Authorize {activeResume?.candidateName} for the assessment portal.
               An email with login credentials will be sent.
             </DialogDescription>
           </DialogHeader>
@@ -2176,7 +4283,7 @@ export default function HRDashboard({
               <p className="flex items-start gap-2 text-xs text-amber-800">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  A secure password will be generated and sent via email. The candidate 
+                  A secure password will be generated and sent via email. The candidate
                   can change it upon first login.
                 </span>
               </p>
@@ -2268,6 +4375,178 @@ function CandidateActionBtn({
       <Icon className="size-3.5" />
       {label}
     </button>
+  );
+}
+
+function CandidateGridCard({
+  candidate,
+  statusLabel,
+  statusBadgeClass,
+  delay,
+  onOpenDetails,
+  onReject,
+  onMoveToApplied,
+  onDelete,
+}: {
+  candidate: ResumeCandidate;
+  statusLabel: string;
+  statusBadgeClass: string;
+  delay: number;
+  onOpenDetails: () => void;
+  onReject: () => void;
+  onMoveToApplied: () => void;
+  onDelete: () => void;
+}) {
+  const [isRejected, setIsRejected] = useState(candidate.status === "rejected");
+  const formattedJobRole = candidate.jobRole
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+  const normalizedExperience = String(candidate.experience ?? "").trim();
+  const parsedExperience = Number.parseFloat(
+    normalizedExperience.replace(/[^\d.]/g, ""),
+  );
+  const isFresher =
+    normalizedExperience.toLowerCase().includes("fresher") ||
+    (!Number.isNaN(parsedExperience) && parsedExperience === 0);
+  const experienceLabel = isFresher
+    ? "Fresher"
+    : Number.isNaN(parsedExperience)
+      ? normalizedExperience
+      : `${Number.isInteger(parsedExperience) ? parsedExperience.toFixed(0) : parsedExperience} Years Experience`;
+  const companyLabel = candidate.currentCompany?.trim() || "No current company";
+  const formattedCompanyLabel = candidate.currentCompany?.trim()
+    ? companyLabel.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase())
+    : companyLabel;
+
+  const handleRejectDelete = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!isRejected) {
+      setIsRejected(true);
+      onReject();
+      return;
+    }
+    onDelete();
+  };
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, delay }}
+      whileHover={{ y: -2 }}
+      role="button"
+      tabIndex={0}
+      onClick={onOpenDetails}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpenDetails();
+        }
+      }}
+      className="group relative h-full cursor-pointer rounded-2xl border border-[#96C2DB]/30 bg-white p-4 text-left shadow-sm transition-shadow duration-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96C2DB]"
+    >
+      <Badge
+        className={`absolute right-4 top-4 whitespace-nowrap text-[11px] font-semibold sm:text-xs ${statusBadgeClass}`}
+      >
+        {statusLabel}
+      </Badge>
+
+      <div className="mb-2.5 flex items-center gap-3 pr-20">
+        <Avatar className="size-10 rounded-xl border border-[#96C2DB]/30 bg-[#E5EDF1]">
+          <AvatarImage
+            src={candidate.profilePhotoUrl}
+            alt={candidate.candidateName}
+            className="rounded-xl object-cover"
+          />
+          <AvatarFallback className="rounded-xl bg-[#E5EDF1] text-xs font-bold text-[#2a6080]">
+            {candidate.candidateName.charAt(0)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[#1a3a4a]">
+            {candidate.candidateName}
+          </p>
+          <p className="truncate text-sm font-semibold text-slate-600">
+            {formattedJobRole}
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-3 flex flex-col gap-1 text-[11px] text-slate-500">
+        <p className="flex items-center gap-2 truncate">
+          <Mail className="size-3.5 text-slate-400" />
+          {candidate.email}
+        </p>
+        <p className="flex items-center gap-2 truncate">
+          <Briefcase className="size-3.5 text-slate-400" />
+          {formattedCompanyLabel}
+        </p>
+        <p className="flex items-center gap-2 truncate">
+          <Clock3 className="size-3.5 text-slate-400" />
+          {isFresher ? (
+            <span className="font-medium text-emerald-600">Fresher</span>
+          ) : (
+            experienceLabel
+          )}
+        </p>
+      </div>
+
+      <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
+        <Badge className="border border-gray-200 bg-white text-xs font-medium text-slate-500">
+          Match {candidate.suitability}%
+        </Badge>
+        <Badge className="border border-transparent bg-teal-50 text-xs font-medium text-teal-700">
+          ATS {candidate.atsScore}%
+        </Badge>
+      </div>
+
+      <div className="pointer-events-none mt-0 max-h-0 overflow-hidden opacity-0 transition-all duration-300 group-hover:mt-4 group-hover:max-h-24 group-hover:border-t group-hover:border-gray-100 group-hover:pt-4 group-hover:opacity-100 group-focus-within:mt-4 group-focus-within:max-h-24 group-focus-within:border-t group-focus-within:border-gray-100 group-focus-within:pt-4 group-focus-within:opacity-100">
+        <div className="flex w-full gap-3">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenDetails();
+            }}
+            className="pointer-events-auto h-10 flex-1 rounded-lg border border-gray-200 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+          >
+            View Details
+          </button>
+          {isRejected ? (
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onMoveToApplied();
+                }}
+                className="pointer-events-auto h-10 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Move to Applied
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDelete();
+                }}
+                className="pointer-events-auto h-10 rounded-lg bg-red-700 px-4 text-xs font-semibold text-white transition hover:bg-red-800"
+              >
+                Delete
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={handleRejectDelete}
+              className="pointer-events-auto h-10 rounded-lg bg-red-500 px-6 text-xs font-semibold text-white transition hover:bg-red-600"
+            >
+              Reject
+            </button>
+          )}
+        </div>
+      </div>
+    </motion.article>
   );
 }
 

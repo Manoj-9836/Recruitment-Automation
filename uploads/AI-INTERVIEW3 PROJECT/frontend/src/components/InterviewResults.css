@@ -1,0 +1,265 @@
+/* Container and General Styles */
+.results-page-container {
+  max-width: 1024px;
+  margin: 32px auto;
+  padding: 24px;
+  background-color: #f9fafb;
+  min-height: calc(100vh - 80px);
+  box-sizing: border-box;
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+}
+
+.results-page-container h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+  color: #1f2937;
+  margin-bottom: 0.75rem;
+}
+
+.results-page-container .results-description {
+  color: #6b7280;
+  text-align: center;
+  margin-bottom: 2.5rem;
+  font-size: 1rem;
+}
+
+/* Layout for Feedback and Transcript */
+.results-columns-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (min-width: 1024px) {
+  .results-columns-container {
+    flex-direction: row;
+  }
+}
+
+/* Card Base Styles */
+.results-card {
+  flex: 1;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e5e7eb;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.results-card h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Feedback Card Specifics */
+.feedback-card h2 {
+  color: #1d4ed8;
+}
+
+.feedback-card .loading-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 12rem;
+  color: #6b7280;
+}
+
+.loading-spinner {
+  border: 4px solid #f3f4f6;
+  border-top: 4px solid #3b82f6;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 1rem;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.feedback-card .error-text {
+  color: #dc2626;
+  font-size: 0.9rem;
+  text-align: center;
+  padding: 1rem;
+  background-color: #fee2e2;
+  border-radius: 6px;
+}
+
+/* Markdown Content Styling */
+.markdown-content {
+    line-height: 1.6;
+    color: #374151;
+}
+.markdown-content h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #111827;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+.markdown-content ul {
+  list-style: disc;
+  margin-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+.markdown-content li {
+  margin-bottom: 0.5rem;
+}
+.markdown-content p {
+  margin-bottom: 1rem;
+}
+.markdown-content strong {
+    font-weight: 600;
+    color: #1f2937;
+}
+
+/* Transcript Card Specifics */
+.transcript-card h2 {
+  color: #374151;
+}
+
+.transcript-scroll-area {
+  flex-grow: 1;
+  overflow-y: auto;
+  max-height: 65vh;
+  padding-right: 12px;
+}
+
+.transcript-scroll-area .chat-message { display: flex; margin-bottom: 1rem; }
+.transcript-scroll-area .chat-message--ai { justify-content: flex-start; }
+.transcript-scroll-area .chat-message--user { justify-content: flex-end; }
+.transcript-scroll-area .chat-bubble { max-width: 80%; padding: 10px 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); font-size: 0.9rem; position: relative; }
+.transcript-scroll-area .chat-bubble--ai { background-color: #eff6ff; color: #1f2937; border: 1px solid #dbeafe;}
+.transcript-scroll-area .chat-bubble--user { background-color: #f0fdf4; color: #1f2937; border: 1px solid #dcfce7;}
+.transcript-scroll-area .chat-bubble__role { font-size: 0.7rem; font-weight: 600; margin-bottom: 4px; color: #6b7280; text-transform: uppercase; }
+
+/* Button Styling */
+.results-page-container .button-container {
+  margin-top: 2.5rem;
+  text-align: center;
+}
+
+.results-page-container .button-new-interview {
+  display: inline-block;
+  padding: 12px 32px;
+  background-color: #2563eb;
+  color: white;
+  font-weight: 600;
+  font-size: 1rem;
+  border: none;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out, transform 0.1s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.results-page-container .button-new-interview:hover {
+  background-color: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.results-page-container .button-new-interview:active {
+    transform: translateY(0px);
+}
+/* --- Keep existing styles for .results-page-container, h1, .results-description --- */
+.results-page-container {
+  max-width: 1024px; margin: 32px auto; padding: 24px; background-color: #f9fafb; min-height: calc(100vh - 80px); box-sizing: border-box; font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+}
+.results-page-container h1 { font-size: 2rem; font-weight: 700; text-align: center; color: #1f2937; margin-bottom: 0.75rem; }
+.results-page-container .results-description { color: #6b7280; text-align: center; margin-bottom: 2.5rem; font-size: 1rem; }
+
+/* --- NEW: Grid layout for analysis blocks --- */
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(1, 1fr); /* Single column by default */
+  gap: 24px; /* Space between grid items */
+  margin-bottom: 24px; /* Space below the grid */
+}
+
+/* Two columns on larger screens */
+@media (min-width: 768px) { /* md breakpoint */
+  .analysis-grid {
+    grid-template-columns: repeat(2, 1fr); /* Two equal columns */
+  }
+}
+
+/* --- Base card style (reuse from previous CSS) --- */
+.results-card {
+  background-color: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); border: 1px solid #e5e7eb; padding: 24px; display: flex; flex-direction: column;
+}
+
+/* --- Specific styles for analysis cards --- */
+.score-card { grid-column: span 1 / span 1; /* Take one column */ } /* Optional: Force score to top left */
+@media (min-width: 768px) {
+  .score-card { grid-column: span 1 / span 1; }
+  .feedback-card { grid-column: span 1 / span 1; } /* Take one column */
+  .modifications-card { grid-column: span 1 / span 1; }
+  .precautions-card { grid-column: span 1 / span 1; }
+}
+@media (min-width: 1024px) { /* On larger screens, maybe make feedback wider */
+    .feedback-card { grid-column: span 2 / span 2; } /* Make feedback span both columns if needed */
+}
+
+.score-card h2 { color: #166534; } /* Green */
+.feedback-card h2 { color: #1d4ed8; } /* Blue */
+.modifications-card h2 { color: #9a3412; } /* Orange */
+.precautions-card h2 { color: #b91c1c; } /* Red */
+
+.results-card h2 {
+  font-size: 1.15rem; /* Slightly smaller */
+  font-weight: 600;
+  margin-top: 0; /* Remove top margin for card headings */
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Loading and Error Styles (reuse/adapt from previous CSS) */
+.loading-container { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 8rem; color: #6b7280; grid-column: 1 / -1; /* Span all columns */ }
+.loading-spinner { border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin-bottom: 0.75rem; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.error-text { color: #dc2626; font-size: 0.9rem; text-align: center; padding: 1rem; background-color: #fee2e2; border-radius: 6px; grid-column: 1 / -1; }
+
+/* Markdown Content Styling (reuse/adapt from previous CSS) */
+.markdown-content { line-height: 1.6; color: #374151; }
+.markdown-content h2 { font-size: 1.15rem; font-weight: 600; color: inherit; margin-top: 0; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #e5e7eb;} /* Style inherited */
+.markdown-content ul { list-style: disc; margin-left: 1.5rem; margin-bottom: 1rem; }
+.markdown-content li { margin-bottom: 0.5rem; }
+.markdown-content p { margin-bottom: 1rem; }
+.markdown-content strong { font-weight: 600; color: #1f2937; }
+
+/* --- Transcript Card (Separate Container) --- */
+.results-transcript-container {
+  margin-top: 24px; /* Add space above transcript card */
+}
+
+.transcript-card h2 { color: #374151; }
+.transcript-scroll-area { flex-grow: 1; overflow-y: auto; max-height: 60vh; padding-right: 12px; }
+/* Transcript Message Styles (reuse/adapt from previous CSS) */
+.transcript-scroll-area .chat-message { display: flex; margin-bottom: 1rem; }
+.transcript-scroll-area .chat-message--ai { justify-content: flex-start; }
+.transcript-scroll-area .chat-message--user { justify-content: flex-end; }
+.transcript-scroll-area .chat-bubble { max-width: 80%; padding: 10px 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); font-size: 0.9rem; position: relative; }
+.transcript-scroll-area .chat-bubble--ai { background-color: #eff6ff; color: #1f2937; border: 1px solid #dbeafe;}
+.transcript-scroll-area .chat-bubble--user { background-color: #f0fdf4; color: #1f2937; border: 1px solid #dcfce7;}
+.transcript-scroll-area .chat-bubble__role { font-size: 0.7rem; font-weight: 600; margin-bottom: 4px; color: #6b7280; text-transform: uppercase; }
+
+
+/* --- Button (reuse/adapt from previous CSS) --- */
+.results-page-container .button-container { margin-top: 2.5rem; text-align: center; }
+.results-page-container .button-new-interview { display: inline-block; padding: 12px 32px; background-color: #2563eb; color: white; font-weight: 600; font-size: 1rem; border: none; border-radius: 8px; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease-in-out, transform 0.1s ease; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
+.results-page-container .button-new-interview:hover { background-color: #1d4ed8; transform: translateY(-1px); }
+.results-page-container .button-new-interview:active { transform: translateY(0px); }

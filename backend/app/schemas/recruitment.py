@@ -4,7 +4,12 @@ from pydantic import BaseModel, ConfigDict, EmailStr
 
 
 CandidateStatus = Literal["pending", "selected", "interview_completed", "rejected"]
-AuthorizationStatus = Literal["pending", "authorized", "portal_accessed"]
+AuthorizationStatus = Literal[
+    "pending",
+    "authorized",
+    "credentials_sent",
+    "portal_accessed",
+]
 
 
 class ResumeProject(BaseModel):
@@ -44,6 +49,7 @@ class Candidate(BaseModel):
     currentCompany: str | None = None
     profilePhotoUrl: str | None = None
     resumeFileUrl: str | None = None
+    results: dict | None = None  # Stores interview results/report card
 
 
 class CandidateListResponse(BaseModel):
@@ -62,6 +68,11 @@ class CandidateAuthorizationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     candidateId: str
+    smtpHost: str | None = None
+    smtpPort: int | None = None
+    smtpUsername: str | None = None
+    smtpPassword: str | None = None
+    smtpFromAddress: EmailStr | None = None
 
 
 class CandidateAuthorizationResponse(BaseModel):
@@ -79,12 +90,22 @@ class JobPosting(BaseModel):
 
     id: str
     title: str
+    department: str | None = None
+    location: str | None = None
+    workType: str | None = None
+    experienceMin: int | None = None
+    experienceMax: int | None = None
+    salaryCurrency: str | None = None
+    salaryMin: int | None = None
+    salaryMax: int | None = None
+    applicationDeadline: str | None = None
     requiredAts: int
     jdFileName: str
     jdFileUrl: str | None = None
     applySlug: str = ""
     applyLink: str = ""
     isActive: bool = True
+    interviewRounds: list[dict] = []
 
 
 class JobPostingListResponse(BaseModel):

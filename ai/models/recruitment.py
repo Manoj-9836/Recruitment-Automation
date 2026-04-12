@@ -47,3 +47,33 @@ class EvaluatedProject(BaseModel):
     impact: str
     link: str | None = None
 
+
+class TestCase(BaseModel):
+    input: str
+    output: str
+
+class InterviewQuestion(BaseModel):
+    id: str
+    type: str = "mcq" # mcq, coding, sql, api
+    question: str # For MCQ, this is the text. For Coding/SQL/API, this is the brief summary.
+    options: list[str] | None = None
+    correctOptionIndex: int | None = None
+    
+    # Coding / SQL / API specific fields
+    problem_title: str | None = None
+    problem_description: str | None = None # Markdown
+    boilerplate: str | None = None
+    test_cases: list[TestCase] | None = None
+    solution_language: str | None = None
+    schema_sql: str | None = None # For SQL
+
+class InterviewQuestionList(BaseModel):
+    questions: list[InterviewQuestion]
+
+
+class QuestionGenerationPayload(BaseModel):
+    job_title: str
+    jd_text: str
+    round_name: str
+
+

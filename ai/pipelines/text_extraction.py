@@ -33,3 +33,21 @@ def extract_document_text(*, content: bytes, filename: str, content_type: str | 
             continue
 
     return ""
+
+
+def has_meaningful_resume_text(text: str, min_chars: int = 200, min_words: int = 30) -> bool:
+    """Basic heuristic to determine if extracted resume text is meaningful.
+
+    Returns True when the text has at least `min_chars` characters and at least
+    `min_words` words. This is intentionally simple for tests and can be
+    improved later with language checks or ML models.
+    """
+    if not text:
+        return False
+
+    stripped = text.strip()
+    if len(stripped) < min_chars:
+        return False
+
+    words = [w for w in stripped.split() if any(c.isalpha() for c in w)]
+    return len(words) >= min_words

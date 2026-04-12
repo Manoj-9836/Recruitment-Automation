@@ -1,0 +1,277 @@
+/* Overall layout - Darker theme with gradient */
+.interview-page-container {
+  display: flex;
+  gap: 20px; /* Increased gap */
+  padding: 20px;
+  height: calc(100vh - 80px); /* Adjust based on header height */
+  /* Dark blue/purple gradient background */
+  background: linear-gradient(135deg, #1e3a8a 0%, #312e81 100%);
+  box-sizing: border-box;
+  font-family: 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* Modern font */
+  position: relative; /* Add this */
+  padding-bottom: 60px;
+}
+
+/* Left Column Styling */
+.interview-page__left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 35%; /* Slightly wider */
+  flex-shrink: 0;
+}
+
+/* Video Feed Styling - Adding subtle glow/border */
+.video-feed {
+  flex: 1;
+  background-color: #000; /* Keep video background black */
+  border-radius: 12px; /* Smoother corners */
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #4f46e5; /* Indigo border */
+  /* Neon-like glow effect */
+  box-shadow: 0 0 10px rgba(79, 70, 229, 0.5), 0 0 20px rgba(79, 70, 229, 0.3);
+}
+
+.video-feed img,
+.video-feed video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Specific styling for AI avatar container */
+.video-feed__ai {
+    background-color: #111827; /* Dark background behind avatar */
+    border-color: #a78bfa; /* Violet border for AI */
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.5), 0 0 20px rgba(167, 139, 250, 0.3); /* Violet glow */
+}
+
+/* Recording Indicator - Brighter and glowing */
+.recording-indicator {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #f43f5e; /* Rose color */
+  padding: 5px 12px;
+  border-radius: 9999px;
+  color: white;
+  font-size: 0.75rem; /* 12px */
+  font-weight: 600;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.8); /* Rose glow */
+  animation: pulse-red 1.3s infinite ease-in-out;
+  z-index: 20; /* Ensure it's above video */
+}
+
+.recording-indicator span {
+  width: 8px;
+  height: 8px;
+  background-color: white;
+  border-radius: 50%;
+}
+
+@keyframes pulse-red {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); opacity: 0.75; }
+}
+
+/* Right Column Styling - Dark Glassmorphism Effect (subtle) */
+.interview-page__right-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* Semi-transparent dark background */
+  background: rgba(17, 24, 39, 0.8); /* Dark gray with transparency */
+  backdrop-filter: blur(10px); /* Blur effect */
+  -webkit-backdrop-filter: blur(10px); /* Safari support */
+  border-radius: 12px;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  border: 1px solid rgba(255, 255, 255, 0.18); /* Subtle light border */
+  overflow: hidden;
+  color: #e5e7eb; /* Default light text color */
+}
+
+/* Chat Area Styling - Dark Theme */
+.chat-history {
+  flex: 1;
+  padding: 16px 20px;
+  overflow-y: auto;
+  /* Make slightly more transparent than the card bg */
+  background-color: rgba(17, 24, 39, 0.6);
+}
+
+.chat-history h3 {
+  font-size: 1.1rem; /* Slightly smaller */
+  font-weight: 600;
+  color: #d1d5db; /* Lighter gray heading */
+  margin-bottom: 1rem;
+  position: sticky;
+  top: 0;
+  background-color: rgba(17, 24, 39, 0.9); /* Darker sticky header */
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  padding: 10px 0;
+  z-index: 10;
+  text-align: center;
+}
+
+.chat-message { display: flex; margin-bottom: 1rem; }
+.chat-message--ai { justify-content: flex-start; }
+.chat-message--user { justify-content: flex-end; }
+
+.chat-bubble {
+  max-width: 80%;
+  padding: 10px 15px;
+  border-radius: 15px; /* More rounded bubbles */
+  font-size: 0.9rem;
+  line-height: 1.5;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1); /* Subtle border */
+}
+
+/* Contrasting Chat Bubbles */
+.chat-bubble--ai {
+  background: rgba(55, 65, 81, 0.7); /* Semi-transparent dark gray */
+  color: #e5e7eb;
+  border-radius: 15px 15px 15px 5px; /* Different corner */
+}
+
+.chat-bubble--user {
+  /* Vibrant blue gradient */
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  color: white;
+  border-radius: 15px 15px 5px 15px; /* Different corner */
+}
+
+.chat-bubble--listening {
+  background: rgba(107, 114, 128, 0.6); /* Semi-transparent medium gray */
+  color: #f9fafb;
+  font-style: italic;
+  border: 1px dashed #9ca3af;
+  animation: pulse-light 1.8s infinite ease-in-out;
+}
+
+@keyframes pulse-light {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+
+/* Controls Area Styling - Darker with Accent Colors */
+.controls-area {
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18); /* Match card border */
+  /* Match card background */
+  background: rgba(17, 24, 39, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  align-items: center;
+}
+
+.controls-area__buttons {
+  flex-grow: 1;
+  display: flex;
+  gap: 15px;
+}
+
+.controls-area button {
+  padding: 12px 24px;
+  font-size: 0.9rem; /* Slightly smaller font */
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  flex-grow: 1;
+  white-space: nowrap;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.button--start {
+  background: linear-gradient(to right, #10b981, #34d399); /* Emerald gradient */
+  color: white;
+}
+.button--start:hover {
+  box-shadow: 0 6px 12px rgba(16, 185, 129, 0.4);
+  transform: translateY(-2px);
+}
+.button--start:active { transform: translateY(0px) scale(0.98); }
+
+.button--stop-submit {
+  background: linear-gradient(to right, #ef4444, #f87171); /* Red gradient */
+  color: white;
+}
+.button--stop-submit:hover {
+  box-shadow: 0 6px 12px rgba(239, 68, 68, 0.4);
+  transform: translateY(-2px);
+}
+.button--stop-submit:active { transform: translateY(0px) scale(0.98); }
+
+.button--stop-end {
+  background-color: #64748b; /* Slate */
+  color: #e5e7eb;
+  flex-grow: 0;
+  border: 1px solid #94a3b8;
+}
+.button--stop-end:hover {
+  background-color: #475569; /* Darker Slate */
+  color: white;
+  box-shadow: 0 4px 8px rgba(100, 116, 139, 0.3);
+  transform: translateY(-2px);
+}
+.button--stop-end:active { transform: translateY(0px) scale(0.98); }
+
+.controls-area button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+  filter: grayscale(70%);
+  transform: none;
+}
+
+.controls-area__error {
+  width: 100%;
+  color: #fda4af; /* Lighter Rose for dark */
+  font-size: 0.8rem;
+  text-align: center;
+  margin-top: 5px;
+  padding: 5px;
+  background-color: rgba(190, 30, 45, 0.3); /* Transparent red */
+  border-radius: 4px;
+}
+.posture-guidance {
+  position: absolute; /* Position relative to the main container */
+  bottom: 10px;      /* Small space from the bottom */
+  left: 50%;         /* Center horizontally */
+  transform: translateX(-50%); /* Fine-tune centering */
+  width: calc(100% - 40px); /* Responsive width with padding */
+  max-width: 700px;  /* Limit max width */
+  padding: 8px 15px;
+  background-color: rgba(79, 70, 229, 0.2); /* Subtle indigo background - adjust transparency */
+  border: 1px solid rgba(99, 102, 241, 0.4); /* Subtle indigo border */
+  border-radius: 6px;
+  text-align: center;
+  font-size: 0.8rem; /* Small text */
+  color: #c7d2fe; /* Light indigo text color */
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 5; /* Ensure it's above background but below modals if any */
+}
+.posture-guidance p {
+  margin: 0;
+}
+
+/* Make sure the text is visible */
+.posture-guidance strong {
+    color: #e0e7ff; /* Lighter color for bold text */
+}

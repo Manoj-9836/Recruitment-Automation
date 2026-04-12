@@ -17,23 +17,48 @@ async def init_database() -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 
+        # Helper to safely add columns for SQLite (which doesn't support 'ADD COLUMN IF NOT EXISTS')
+        async def safe_add_column(table: str, col: str, definition: str):
+            try:
+                await connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {definition}"))
+            except Exception:
+                pass # Column likely already exists
+
         # Ensure backward compatibility for previously created tables.
-        await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255) NOT NULL DEFAULT ''"))
-        await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) NOT NULL DEFAULT 'hr'"))
+        await safe_add_column("users", "password_hash", "VARCHAR(255) NOT NULL DEFAULT ''")
+        await safe_add_column("users", "role", "VARCHAR(50) NOT NULL DEFAULT 'hr'")
 
-        await connection.execute(text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS jd_file_url TEXT"))
-        await connection.execute(text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS jd_text TEXT"))
-        await connection.execute(text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS apply_slug VARCHAR(255)"))
-        await connection.execute(text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true"))
+        await safe_add_column("jobs", "jd_file_url", "TEXT")
+        await safe_add_column("jobs", "jd_text", "TEXT")
+        await safe_add_column("jobs", "apply_slug", "VARCHAR(255)")
+        await safe_add_column("jobs", "is_active", "BOOLEAN NOT NULL DEFAULT true")
+        await safe_add_column("jobs", "interview_rounds", "JSON")
+        await safe_add_column("jobs", "department", "VARCHAR(128)")
+        await safe_add_column("jobs", "location", "VARCHAR(255)")
+        await safe_add_column("jobs", "work_type", "VARCHAR(64)")
+        await safe_add_column("jobs", "experience_min", "INTEGER")
+        await safe_add_column("jobs", "experience_max", "INTEGER")
+        await safe_add_column("jobs", "salary_currency", "VARCHAR(16)")
+        await safe_add_column("jobs", "salary_min", "INTEGER")
+        await safe_add_column("jobs", "salary_max", "INTEGER")
+        await safe_add_column("jobs", "application_deadline", "VARCHAR(32)")
 
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS linkedin_url TEXT"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS github_url TEXT"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS portfolio_url TEXT"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS current_company VARCHAR(255)"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS profile_photo_url TEXT"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS resume_file_url TEXT"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS authorization_status VARCHAR(50) NOT NULL DEFAULT 'pending'"))
-        await connection.execute(text("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255)"))
+        await safe_add_column("candidates", "linkedin_url", "TEXT")
+        await safe_add_column("candidates", "github_url", "TEXT")
+        await safe_add_column("candidates", "portfolio_url", "TEXT")
+        await safe_add_column("candidates", "current_company", "VARCHAR(255)")
+        await safe_add_column("candidates", "profile_photo_url", "TEXT")
+        await safe_add_column("candidates", "resume_file_url", "TEXT")
+        await safe_add_column("candidates", "authorization_status", "VARCHAR(50) NOT NULL DEFAULT 'pending'")
+        await safe_add_column("candidates", "password_hash", "VARCHAR(255)")
+
+        await safe_add_column("interview_meetings", "interview_type", "VARCHAR(32) NOT NULL DEFAULT 'hr'")
+        await safe_add_column("interview_meetings", "meeting_status", "VARCHAR(32) NOT NULL DEFAULT 'scheduled'")
+        await safe_add_column("interview_meetings", "fullscreen_warnings", "INTEGER NOT NULL DEFAULT 0")
+        await safe_add_column("interview_meetings", "confidence_score", "FLOAT")
+        await safe_add_column("interview_meetings", "eye_contact_score", "FLOAT")
+        await safe_add_column("interview_meetings", "final_score", "FLOAT")
+        await safe_add_column("interview_meetings", "analytics_payload", "JSON")
 
     async with AsyncSessionLocal() as session:
         # Remove legacy seeded jobs from previous schema versions.

@@ -4,6 +4,7 @@ from app.api.v1.auth.router import router as auth_router
 from app.api.v1.candidates.auth import router as candidate_auth_router
 from app.api.v1.candidates.router import router as candidates_router
 from app.api.v1.coding.router import router as coding_router
+from app.api.v1.integrations.router import router as integrations_router
 from app.api.v1.interviews.router import router as interviews_router
 from app.api.v1.jobs.router import router as jobs_router
 from app.api.v1.projects.router import router as projects_router
@@ -20,4 +21,5 @@ api_v1_router.include_router(jobs_router)
 api_v1_router.include_router(candidates_router)
 api_v1_router.include_router(interviews_router)
 api_v1_router.include_router(coding_router)
+api_v1_router.include_router(integrations_router)
 api_v1_router.include_router(reports_router)

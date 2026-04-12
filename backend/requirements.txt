@@ -10,3 +10,5 @@ aiosqlite==0.21.0
 python-multipart==0.0.20
 pypdf==5.4.0
 PyJWT==2.12.1
+google-adk
+tzdata>=2024.1

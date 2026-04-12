@@ -1,3 +1,15 @@
-from app.db.models.recruitment import CandidateModel, JobPostingModel, UserModel
+from app.db.models.recruitment import (
+    CandidateModel,
+    IntegrationTokenModel,
+    InterviewMeetingModel,
+    JobPostingModel,
+    UserModel,
+)
 
-__all__ = ["UserModel", "CandidateModel", "JobPostingModel"]
+__all__ = [
+    "UserModel",
+    "CandidateModel",
+    "JobPostingModel",
+    "IntegrationTokenModel",
+    "InterviewMeetingModel",
+]
