@@ -2,7 +2,7 @@ import sys
 import traceback
 from ai.models.recruitment import CandidateApplicationPayload
 from ai.pipelines.application_evaluation import evaluate_candidate_application
-from ai.adk.orchestrators.candidate_evaluation_orchestrator import evaluate_with_adk, ADKOrchestratorError
+from ai.providers.candidate_evaluation import evaluate_with_openrouter, OpenRouterError
 from ai.prompts.recruitment.candidate_evaluation import build_candidate_evaluation_prompt
 
 # Comprehensive test resume
@@ -62,8 +62,8 @@ print("=" * 100)
 print("COMPREHENSIVE API & EXTRACTION DIAGNOSTIC TEST")
 print("=" * 100)
 
-# First, test the ADK orchestrator directly
-print("\n1. ADK ORCHESTRATOR TEST")
+# First, test the OpenRouter orchestrator directly
+print("\n1. OPENROUTER ORCHESTRATOR TEST")
 print("-" * 100)
 
 payload = CandidateApplicationPayload(
@@ -78,26 +78,26 @@ payload = CandidateApplicationPayload(
     education="Bachelor of Science in Computer Science"
 )
 
-# Try direct ADK evaluation
-print("Attempting ADK evaluation...")
+# Try direct OpenRouter evaluation
+print("Attempting OpenRouter evaluation...")
 try:
     prompt = build_candidate_evaluation_prompt(payload)
     print(f"Prompt created: {len(prompt)} characters")
     
-    adk_result = evaluate_with_adk(prompt)
-    print("✓ ADK evaluation succeeded!")
-    print(f"  - ATS Score: {adk_result.ats_score}")
-    print(f"  - Suitability: {adk_result.suitability}") 
-    print(f"  - Skills: {len(adk_result.extracted_skills)} extracted")
-    print(f"  - Projects: {len(adk_result.projects)} found")
-    adk_available = True
-except ADKOrchestratorError as e:
-    print(f"✗ ADK evaluation failed: {e}")
-    adk_available = False
+    openrouter_result = evaluate_with_openrouter(prompt)
+    print("✓ OpenRouter evaluation succeeded!")
+    print(f"  - ATS Score: {openrouter_result.ats_score}")
+    print(f"  - Suitability: {openrouter_result.suitability}")
+    print(f"  - Skills: {len(openrouter_result.extracted_skills)} extracted")
+    print(f"  - Projects: {len(openrouter_result.projects)} found")
+    openrouter_available = True
+except OpenRouterError as e:
+    print(f"✗ OpenRouter evaluation failed: {e}")
+    openrouter_available = False
 except Exception as e:
-    print(f"✗ ADK evaluation error: {type(e).__name__}: {e}")
+    print(f"✗ OpenRouter evaluation error: {type(e).__name__}: {e}")
     traceback.print_exc()
-    adk_available = False
+    openrouter_available = False
 
 # Now test the full pipeline
 print("\n2. FULL PIPELINE TEST (with fallback)")
@@ -130,7 +130,7 @@ print(f"  - Experience Summary: {result.experience_summary}")
 
 print("\n3. SUMMARY")
 print("-" * 100)
-print(f"ADK API Status: {'AVAILABLE' if adk_available else 'UNAVAILABLE (using fallback)'}")
+print(f"OpenRouter API Status: {'AVAILABLE' if openrouter_available else 'UNAVAILABLE (using fallback)'}")
 print(f"Text Quality: {'PASS' if sample_resume else 'FAIL'} ({len(sample_resume)} chars)")
 print(f"Extraction Complete: ✓ (All fields populated)")
 print("\n" + "=" * 100)

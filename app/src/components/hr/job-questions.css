@@ -1,0 +1,53 @@
+.jq-dialog footer > div, .jq-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.job-flow .jq-loading { margin-bottom: 20px; }
+.jq-strip h2 { margin-bottom: 3px; }
+.jq-strip p, .jq-dialog p { font-size: 14px; color: var(--soft-ink); }
+.jq-dialog .form-error, .jq-strip .form-error { color: var(--red); }
+.jq-dialog[data-slot] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  gap: 16px;
+  width: min(720px, 95vw);
+  max-width: none;
+  max-height: 90dvh;
+  background: var(--sheet);
+  color: var(--ink);
+  padding: clamp(14px, 3vw, 28px);
+}
+.jq-dialog header { padding-right: 18px; }
+.jq-dialog header p, .jq-dialog footer > div { margin-top: 8px; }
+.jq-dialog footer > .jq-loading { justify-content: flex-start; flex-wrap: nowrap; }
+.jq-options { overflow: auto; overscroll-behavior: contain; padding-right: 6px; }
+.jq-options article { min-width: 0; overflow-wrap: anywhere; padding: 14px; background: white; border: 1px solid var(--rule); border-radius: 10px; }
+.jq-options article + article { margin-top: 10px; }
+.jq-options article[data-picked=true] { background: #f1f6f0; border-color: var(--green); }
+.jq-options label, .jq-options summary { cursor: pointer; font-size: 14px; }
+.jq-options label { justify-content: flex-start; }
+.jq-options small { margin-left: auto; color: var(--soft-ink); }
+.jq-options input { width: 18px; height: 18px; accent-color: var(--green); }
+.jq-options :is(p,pre,details) { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jq-options pre { padding: 10px; font-size: 13px; background: #e9e8e080; }
+.jq-options summary { color: var(--green); font-weight: 700; }
+.jq-dialog button:disabled, .jq-strip button:disabled { opacity: .6; }
+.jq-loading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.jq-loading i { position: absolute; bottom: 0; width: 100%; height: 3px; overflow: hidden; background: var(--rule); }
+.jq-loading i::after { display: block; content: ""; width: 40%; height: 100%; background: var(--green); animation: jq-wait 1.4s ease-in-out infinite alternate; }
+@keyframes jq-wait { to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .jq-loading i::after { animation: none; } }
+@media (max-width: 550px) { .jq-dialog footer button { width: 100%; } }

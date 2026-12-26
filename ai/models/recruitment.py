@@ -25,6 +25,7 @@ class CandidateApplicationPayload(BaseModel):
 class CandidateEvaluationResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    requires_review: bool = False
     ats_score: int = Field(ge=0, le=100)
     suitability: int = Field(ge=0, le=100)
     extracted_skills: list[str] = Field(default_factory=list)

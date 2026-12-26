@@ -34,6 +34,8 @@ class InterviewMeetingItem(BaseModel):
     timezone: str = "UTC"
     interviewType: str = "hr"
     meetingStatus: str = "scheduled"
+    sessionKey: str | None = None
+    zoomAccess: str | None = None
     zoomJoinUrl: str | None = None
     zoomMeetingId: str | None = None
     googleEventId: str | None = None
@@ -72,7 +74,7 @@ class MeetingDeleteResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ok: bool = True
-    message: str = "Meeting cancelled and notifications sent."
+    message: str = "Meeting cancelled in the workspace."
 
 
 class ShortlistedCandidateItem(BaseModel):

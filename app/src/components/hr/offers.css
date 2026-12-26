@@ -1,0 +1,332 @@
+/* Match the job register's paper, rules and type scale. */
+.desk-main:has(.offer-workspace) > :is(.desk-heading,.desk-view,.compact-pane-tabs) {
+  max-width: 1570px;
+  margin-inline: auto;
+}
+.desk-main:has(.offer-workspace) > .desk-heading { margin-bottom: clamp(16px,2.5vh,26px) }
+.offer-workspace {
+  --offer-gap: clamp(16px,1.6vw,26px);
+  --offer-pad: clamp(18px,1.65vw,28px);
+  --offer-line: #e4e3db;
+  --offer-muted: #62645f;
+  --offer-green: #365f4e;
+  display: grid;
+  grid-template-columns: minmax(0,1.9fr) minmax(348px,1fr);
+  gap: var(--offer-gap);
+  align-items: start;
+  color: var(--ink);
+  font-size: 13px;
+}
+.offer-main { min-width: 0; display: grid; gap: var(--offer-gap); grid-template-columns: 100% }
+.offer-sheet {
+  background: var(--sheet);
+  border-radius: 13px;
+  box-shadow: var(--paper-shadow), 0 0 0 1px #4f463613;
+  min-width: 0;
+}
+.offer-workspace :is(button:not(:disabled),select,summary) { cursor: pointer }
+.offer-workspace :is(button,select,summary):focus-visible { outline: 2px solid var(--green); outline-offset: -2px }
+.offer-workspace h2, .offer-plan-title { font: 900 18px/1.2 var(--font-title); letter-spacing: -.045em }
+.offer-register { container-type: inline-size; overflow: hidden }
+.offer-register header, .offer-filters, .offer-register footer, .offer-person,
+.offer-status, .offer-plan summary, .offer-plan-toggle, .offer-legend, .offer-legend span,
+.offer-file header, .offer-profile, .offer-link, .offer-facts dt {
+  display: flex;
+  align-items: center;
+}
+.offer-register header, .offer-register footer, .offer-file header { justify-content: space-between; gap: 12px }
+.offer-register header { padding: 0 var(--offer-pad); flex-wrap: wrap }
+.offer-filters { gap: clamp(14px,2.8cqw,28px) }
+.offer-filters button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  min-height: 60px;
+  font-weight: 600;
+  color: var(--soft-ink);
+}
+.offer-filters button span { font-weight: 450; font-size: 12px; font-variant-numeric: tabular-nums }
+.offer-filters button[aria-pressed=true], .offer-filters button:hover { color: var(--offer-green) }
+.offer-filters button[aria-pressed=true] { font-weight: 750 }
+.offer-filters button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: currentColor;
+}
+.offer-department { position: relative; max-width: 168px; display: flex; align-items: center }
+.offer-department select {
+  appearance: none;
+  width: 100%;
+  border: 1px solid #d4d4ca;
+  border-radius: 7px;
+  padding: 7px 30px 7px 11px;
+  background: #fff;
+  text-overflow: ellipsis;
+  font: 550 12px/1.45 var(--font-ui);
+}
+.offer-department svg { position: absolute; right: 9px; pointer-events: none }
+.offer-row, .offer-columns {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0,2.15fr) minmax(124px,1fr) minmax(93px,.85fr) minmax(82px,.65fr) 16px;
+  gap: 12px;
+  padding: 12px var(--offer-pad);
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid var(--offer-line);
+}
+.offer-columns {
+  background: #f3f2ec;
+  color: var(--offer-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  border-top: 1px solid var(--rule);
+}
+.offer-row { min-height: 68px; position: relative; transition: background .15s }
+.offer-row > svg { color: #96968d; justify-self: end }
+.offer-row:hover { background: #f5f5ef }
+.offer-row[aria-pressed=true]::before {
+  content: "";
+  position: absolute;
+  inset: 13px auto 13px 0;
+  background: var(--green);
+  border-radius: 0 3px 3px 0;
+  width: 4px;
+}
+.offer-row[aria-pressed=true] :is(.offer-person b,svg) { color: var(--offer-green) }
+.offer-row[aria-pressed=true] > svg { stroke-width: 3 }
+.offer-person { gap: 12px; min-width: 0 }
+.offer-person > span:last-child { min-width: 0 }
+.offer-person b, .offer-person small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.offer-person b { font-size: 14px; font-weight: 700 }
+.offer-person small { color: var(--offer-muted); font-size: 12px; margin-top: 3px }
+.offer-workspace .desk-portrait {
+  flex-shrink: 0;
+  width: 36px;
+  height: 39px;
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--offer-line);
+}
+.offer-workspace .desk-portrait img { animation: none; filter: none; opacity: 1 }
+.offer-workspace .desk-portrait img + span { display: none }
+.offer-amount { font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.offer-amount[data-missing=true], .offer-date { font-size: 12px; font-weight: 450; color: var(--offer-muted) }
+.offer-status { gap: 7px; font-size: 12px; font-weight: 600 }
+.offer-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #939389;
+  flex-shrink: 0;
+}
+.offer-status[data-status=Approved]::before { background: #517da2 }
+.offer-status[data-status=Sent]::before { background: #c88a3e }
+.offer-status[data-status=Accepted]::before { background: #4f8567 }
+.offer-register footer { padding: 9px var(--offer-pad); min-height: 46px; font-size: 12px; color: var(--soft-ink) }
+.offer-register .desk-pager { margin: 0; padding: 0 }
+.offer-register .desk-pager button { width: 32px; height: 32px }
+.offer-empty {
+  display: grid;
+  min-height: 256px;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 24px;
+}
+.offer-empty > svg, .offer-empty p { color: var(--offer-muted) }
+.offer-workspace > :only-child { grid-column: 1/-1 }
+.offer-plan { padding: 20px var(--offer-pad); container-type: inline-size }
+.offer-plan summary { gap: 16px; list-style: none; flex-wrap: wrap }
+.offer-plan summary::-webkit-details-marker { display: none }
+.offer-plan-count { font-size: 13px; color: var(--offer-muted); border-left: 1px solid var(--rule); padding-left: 16px }
+.offer-plan-count b { color: var(--offer-green) }
+.offer-plan-toggle, .offer-link { margin-left: auto; gap: 6px; font-weight: 650; color: var(--offer-green) }
+.offer-plan details[open] .offer-plan-toggle svg { transform: rotate(180deg) }
+.offer-distribution { display: flex; gap: 3px; height: 10px; border-radius: 3px; overflow: hidden; margin: 19px 0 12px }
+.plan-hired, .offer-legend span:first-child i { background: #527d68 }
+.plan-progress, .offer-legend span:nth-child(2) i { background: #ce9b59 }
+.plan-vacant, .offer-legend span:last-child i { background: repeating-linear-gradient(-45deg,#eae9e1 0 3px,#d2d2c7 3px 5px) }
+.offer-legend { gap: 24px; color: var(--offer-muted); font-size: 12px }
+.offer-legend span { gap: 5px }
+.offer-legend b { color: var(--ink) }
+.offer-legend i { width: 10px; height: 10px; border-radius: 2px; margin-right: 2px }
+.offer-groups { margin-top: 16px; display: grid; gap: 14px 26px; grid-template-columns: repeat(auto-fit,minmax(min(235px,100%),1fr)) }
+.offer-groups section { border-top: 1px solid var(--offer-line); padding-top: 12px; overflow-wrap: anywhere }
+.offer-groups h3, .offer-groups button, .offer-groups p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  min-height: 34px;
+}
+.offer-groups h3 { font-weight: 700; font-size: 14px }
+.offer-groups small { font-weight: 500; color: var(--offer-muted); white-space: nowrap }
+.offer-groups button:hover, .offer-link:hover { text-decoration: underline; text-underline-offset: 3px }
+.offer-groups .offer-status { margin-left: auto; flex-shrink: 0 }
+.offer-groups p { color: var(--offer-muted); padding-right: 24px; font-size: 12px }
+
+.offer-file {
+  border-top: 4px solid var(--green);
+  padding: 17px var(--offer-pad) 22px;
+  overflow-wrap: anywhere;
+}
+.offer-file .offer-link { min-height: 32px; font-size: 13px }
+.offer-profile { gap: 14px; margin-top: 16px }
+.offer-profile .desk-portrait { width: 49px; height: 54px }
+.offer-profile h3 { font-size: 18px; line-height: 1.25; font-weight: 750; letter-spacing: -.02em }
+.offer-profile p, .offer-salary p, .offer-actions p { color: var(--offer-muted); font-size: 12px; line-height: 1.55 }
+.offer-profile p { margin-top: 4px }
+.offer-steps {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  margin: 24px -6px 20px;
+  list-style: none;
+}
+.offer-steps li {
+  display: grid;
+  justify-items: center;
+  position: relative;
+  gap: 6px;
+  color: var(--offer-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.offer-steps li:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  width: calc(100% - 24px);
+  right: calc(50% + 12px);
+  height: 2px;
+  background: var(--offer-line);
+}
+.offer-steps li span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #c9c9bf;
+}
+.offer-steps .is-reached { color: var(--offer-green); font-weight: 700 }
+.offer-steps .is-reached span, .offer-steps li.is-reached::before { background: var(--green); color: white; border-color: var(--green) }
+.offer-steps [aria-current=step] span:empty { box-shadow: inset 0 0 0 3px var(--sheet); border-width: 2px }
+.offer-salary { padding: 14px 0 20px; border-block: 1px solid var(--offer-line) }
+.offer-salary h3 { font-size: 14px; font-weight: 650 }
+.offer-salary strong { display: block; font: 900 clamp(30px,2.45vw,40px)/1.17 var(--font-number); margin: 3px 0 9px }
+.offer-salary .offer-unset { font: 700 22px/1.32 var(--font-ui); color: var(--offer-muted) }
+.offer-salary p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px }
+.offer-salary p b { font-weight: 650; color: var(--ink) }
+.offer-salary small { display: block; margin-top: 6px; color: #96541c; font-weight: 600; font-size: 12px }
+.offer-band { background: #e4e5dc; height: 6px; border-radius: 4px; margin: 16px 0 10px }
+.offer-band i { display: block; position: relative; height: 100%; background: #769584; border-radius: inherit }
+.offer-band i::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 10px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--offer-green);
+  border: 2px solid var(--sheet);
+}
+.offer-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 16px;
+  padding-top: 20px;
+  font-size: 13px;
+}
+.offer-facts dt { gap: 9px; color: var(--offer-muted) }
+.offer-facts svg, .offer-actions p svg { width: 15px; height: 15px; flex-shrink: 0 }
+.offer-facts dd { text-align: right; font-weight: 650 }
+.offer-actions { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--offer-line); display: grid; gap: 10px }
+.offer-actions > div { display: grid; grid-template-columns: 1fr auto; gap: 10px }
+.offer-actions button { padding-inline: 13px; min-height: 41px; font-size: 13px }
+.offer-actions > div .ink-button { background: var(--offer-green); border-color: var(--offer-green) }
+.offer-actions > div .ink-button:hover { background: #2b513e }
+.offer-actions .offer-decline { background: transparent; color: var(--red) }
+.offer-actions .offer-decline:hover { background: #f9eeeb; border-color: #cabcb7 }
+.offer-actions p { display: flex; gap: 8px; margin-block: 2px }
+.offer-actions p svg { margin-top: 2px }
+
+@container (max-width: 630px) {
+  .offer-register header { padding-top: 14px; gap: 3px }
+  .offer-department { order: -1; max-width: 100% }
+  .offer-filters { width: 100%; justify-content: space-between; gap: 4px }
+  .offer-filters button { min-height: 47px }
+  .offer-row, .offer-columns { grid-template-columns: minmax(0,1fr) 120px 79px 14px; gap: 9px }
+  .offer-date, .offer-columns > span:nth-child(3) { display: none }
+}
+@container (max-width: 490px) {
+  .offer-columns { display: none }
+  .offer-register header { border-bottom: 1px solid var(--rule) }
+  .offer-filters button { font-size: 12px; flex-direction: column; justify-content: center; gap: 1px; min-height: 54px }
+  .offer-filters button span { font-size: 11px }
+  .offer-row {
+    grid-template-columns: minmax(0,1fr) minmax(0,38%) 12px;
+    gap: 4px 7px;
+    min-height: 72px;
+  }
+  .offer-person { grid-row: 1 / 3; gap: 9px }
+  .offer-row .offer-status { grid-area: 1/2; justify-self: end }
+  .offer-amount { grid-area: 2/2; text-align: right; font-size: 12px }
+  .offer-row > svg { grid-area: 1/3/3 }
+  .offer-plan summary { gap: 8px }
+  .offer-plan-toggle { font-size: 12px }
+  .offer-plan-count { flex-basis: 100%; order: 1; padding: 0; border: 0 }
+  .offer-legend { justify-content: space-between; gap: 6px; flex-wrap: wrap }
+}
+@container (max-width: 355px) {
+  .offer-row, .offer-register header, .offer-register footer { padding-inline: 12px }
+  .offer-filters button { font-size: 11px }
+  .offer-person b { font-size: 13px }
+  .offer-person .desk-portrait { width: 30px; height: 33px }
+  .offer-amount, .offer-person small { font-size: 11px }
+  .offer-legend { font-size: 11px }
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  .desk-main:has(.offer-workspace) > .desk-heading { margin-bottom: 10px }
+  .desk-main:has(.offer-workspace) > .compact-pane-tabs { display: flex; gap: 4px; margin-block: 0 12px }
+  .desk-main:has(.offer-workspace) > .compact-pane-tabs button {
+    border-radius: 7px;
+    padding: 8px 14px;
+    min-height: 38px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .desk-main:has(.offer-workspace) > .compact-pane-tabs [aria-pressed=true] { background: var(--sheet) }
+  .offer-workspace { grid-template-columns: minmax(0,1fr); --offer-pad: 16px }
+  .desk-main:has(.offer-workspace > :only-child) > .compact-pane-tabs,
+  .desk-view[data-pane=main] .offer-file, .desk-view[data-pane=details] .offer-main:not(:only-child) { display: none }
+  .offer-file { padding-block: 14px 18px }
+  .offer-actions button { min-height: 44px; padding-inline: 10px }
+  .offer-register .desk-pager button { width: 38px; height: 38px }
+}
+@media (max-width: 660px) {
+  .desk-main:has(.offer-workspace) { padding-block: 16px calc(84px + env(safe-area-inset-bottom)) }
+  .desk-main:has(.offer-workspace) .desk-toolbar > :is(.desk-search,.ink-button) { min-height: 40px; min-width: 0 }
+  .desk-main:has(.offer-workspace) .desk-heading { gap: 12px }
+  .offer-steps { margin-block: 19px 16px }
+  .offer-steps li { font-size: 11px }
+  .offer-actions, .offer-facts { padding-top: 15px }
+  .offer-facts { gap: 13px }
+  .offer-actions { margin-top: 15px }
+}
+@media (max-width: 365px) {
+  .offer-actions > div { grid-template-columns: 1fr }
+  .offer-steps li { font-size: 10px }
+  .offer-workspace { --offer-pad: 13px }
+}

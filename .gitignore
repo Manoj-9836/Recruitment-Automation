@@ -1,5 +1,20 @@
-# Environment files
-**/.env
-**/.env.local
-**/.env.production
+**/.env*
 !**/.env.example
+**/node_modules/
+**/uploads/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.py[cod]
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/.coverage
+**/.ruff_cache/
+/tmp/
+/.tmp/
+/app/dist/
+*.tsbuildinfo
+/backend/tmp-test-resume.pdf
+/payload.json

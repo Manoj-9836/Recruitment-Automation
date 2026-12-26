@@ -6,6 +6,13 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+def _bounded_json(response):
+    raw = response.read(2_000_001)
+    if len(raw) > 2_000_000:
+        raise RuntimeError("Provider response too large")
+    return raw.decode("utf-8")
+
+
 def json_request(
     method: str,
     url: str,
@@ -24,15 +31,25 @@ def json_request(
     request = Request(url=url, method=method, headers=hdrs, data=data)
     try:
         with urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8")
+            raw = _bounded_json(response)
             if not raw:
                 return {}
             return json.loads(raw)
     except HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"HTTP {exc.code}: {detail or exc.reason}") from exc
+        raise ProviderHTTPError(exc.code, exc.read(16384)) from exc
     except URLError as exc:
-        raise RuntimeError(f"Request failed: {exc.reason}") from exc
+        raise RuntimeError("Provider connection failed") from exc
+
+
+class ProviderHTTPError(RuntimeError):
+    """Keep HTTP and numeric provider codes without logging a private response body."""
+    def __init__(self, status: int, detail: bytes = b""):
+        self.status = status
+        try:
+            self.code = int(json.loads(detail)["code"])
+        except (ValueError, KeyError, TypeError, OverflowError):
+            self.code = None
+        super().__init__(f"HTTP {status} (provider code {self.code})")
 
 
 def http_void_request(
@@ -48,20 +65,19 @@ def http_void_request(
     request = Request(url=url, method=method, headers=dict(headers or {}))
     try:
         with urlopen(request, timeout=timeout) as response:
-            response.read()
+            response.read(16384)
             code = response.getcode()
             if code in ok_status:
                 return
             if code in ignore_status:
                 return
-            raise RuntimeError(f"HTTP {code}")
+            raise ProviderHTTPError(code)
     except HTTPError as exc:
         if exc.code in ignore_status:
             return
-        detail = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"HTTP {exc.code}: {detail or exc.reason}") from exc
+        raise ProviderHTTPError(exc.code, exc.read(16384)) from exc
     except URLError as exc:
-        raise RuntimeError(f"Request failed: {exc.reason}") from exc
+        raise RuntimeError("Provider connection failed") from exc
 
 
 def form_urlencoded_request(
@@ -81,10 +97,9 @@ def form_urlencoded_request(
     request = Request(url=url, method="POST", headers=headers, data=body)
     try:
         with urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8")
+            raw = _bounded_json(response)
             return json.loads(raw)
     except HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"HTTP {exc.code}: {detail or exc.reason}") from exc
+        raise ProviderHTTPError(exc.code, exc.read(16384)) from exc
     except URLError as exc:
-        raise RuntimeError(f"Request failed: {exc.reason}") from exc
+        raise RuntimeError("Provider connection failed") from exc

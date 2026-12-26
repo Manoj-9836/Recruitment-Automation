@@ -3,160 +3,254 @@ import * as tf from "@tensorflow/tfjs";
 import * as blazeface from "@tensorflow-models/blazeface";
 import * as cocoSsd from "@tensorflow-models/coco-ssd";
 
+import {
+  cameraConstraints, cameraFailure, InputTimeout, isLive, microphoneLevel, micThreshold, monitorVideo, waitForInput,
+} from "./mediaChecks";
+import "./proctoring.css";
+
 type ProctoringOverlayProps = {
   onWarningTriggered: (warningCount: number, reason: string) => void;
   onAutoSubmit: () => void;
   maxWarnings?: number;
+  detectNoise?: boolean;
+  autoSubmitOnMaxWarnings?: boolean;
+  stream?: MediaStream | null;
+  audioContext?: AudioContext | null;
+  onSetupStatus?: (state: "ready" | "error", message?: string) => void;
+  onSignal?: (signal: {
+    type: "noise" | "multiple_people" | "mobile_phone";
+    occurredAt: string;
+    message: string;
+  }) => void;
 };
 
-// Global singletons to avoid re-loading models across remounts
-let globalFaceModel: blazeface.BlazeFaceModel | null = null;
-let globalObjModel: cocoSsd.ObjectDetection | null = null;
-let modelLoadingPromise: Promise<void> | null = null;
+async function loadModels() {
+  await tf.ready();
+  const base = import.meta.env.BASE_URL + "models/";
+  return Promise.all([
+    blazeface.load({ modelUrl: base + "blazeface/model.json" }),
+    cocoSsd.load({ modelUrl: base + "coco-ssd/model.json" }),
+  ]);
+}
+
+let models: ReturnType<typeof loadModels> | undefined;
 
 export default function ProctoringOverlay({
   onWarningTriggered,
   onAutoSubmit,
   maxWarnings = 3,
+  detectNoise = false,
+  autoSubmitOnMaxWarnings = true,
+  stream,
+  audioContext: suppliedAudioContext,
+  onSetupStatus,
+  onSignal,
 }: ProctoringOverlayProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [isModelLoaded, setIsModelLoaded] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState("Checking camera");
+  const [micLevel, setMicLevel] = useState<number | null>(null);
+  const [resumeNeeded, setResumeNeeded] = useState(false);
   const warningCountRef = useRef(0);
-  // keep only ref for count; UI warning removed (toasts used instead)
-  const streamRef = useRef<MediaStream | null>(null);
-  // To prevent firing huge number of warnings instantly, we debounce triggers
-  const lastWarningTimeRef = useRef<number>(0);
+  const lastWarningTimeRef = useRef(0);
+  const contextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    let detectionInterval: number | null = null;
-    const reinitAttemptedRef = { current: false } as { current: boolean };
+    const video = videoRef.current;
+    if (!video) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let media: MediaStream | undefined;
+    let context = suppliedAudioContext;
+    let detectionInterval: number | undefined;
+    let audioInterval: number | undefined;
+    let ready = false;
+    let analysing = false;
+    let failures = 0;
+    let loudSamples = 0;
 
-    const setupProctoring = async () => {
-      try {
-        await tf.ready();
-        
-        if (!globalFaceModel || !globalObjModel) {
-          if (!modelLoadingPromise) {
-            modelLoadingPromise = (async () => {
-              const [m1, m2] = await Promise.all([
-                blazeface.load(),
-                cocoSsd.load()
-              ]);
-              globalFaceModel = m1;
-              globalObjModel = m2;
-            })();
-          }
-          await modelLoadingPromise;
-        }
+    const fail = (message: string) => {
+      if (signal.aborted) return;
+      controller.abort();
+      onSetupStatus?.("error", message);
+    };
 
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        streamRef.current = stream;
-        setIsModelLoaded(true);
-        
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          // try to start playback; may be rejected if not user gesture
-          try {
-            await videoRef.current.play();
-          } catch {
-            // ignore — we'll attempt to resume during detection loop
-          }
-        }
-
-        detectionInterval = window.setInterval(async () => {
-          if (!globalFaceModel || !globalObjModel || !videoRef.current) return;
-
-          // If the video element is paused or not ready, attempt to resume playback
-          if (videoRef.current.paused || videoRef.current.readyState < 2) {
-            if (streamRef.current) {
-              // reattach stream if needed
-              if (videoRef.current.srcObject !== streamRef.current) {
-                videoRef.current.srcObject = streamRef.current;
-              }
-              videoRef.current.play().catch(() => {});
-            }
-
-            // If tracks have ended, try to re-acquire the camera once
-            const tracksEnded = !streamRef.current || streamRef.current.getTracks().every(t => t.readyState !== 'live');
-            if (tracksEnded && !reinitAttemptedRef.current) {
-              reinitAttemptedRef.current = true;
-              try {
-                const newStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                streamRef.current = newStream;
-                if (videoRef.current) {
-                  videoRef.current.srcObject = newStream;
-                  videoRef.current.play().catch(() => {});
-                }
-              } catch (e) {
-                // can't recover; keep trying silently on subsequent intervals
-              }
-            }
-          }
-
-          if (videoRef.current.readyState < 2) return;
-
-          const returnTensors = false;
-          // pass the video element to estimate faces
-          const predictions = await globalFaceModel.estimateFaces(videoRef.current, returnTensors);
-          const objPredictions = await globalObjModel.detect(videoRef.current);
-          
-          const hasMobilePhone = objPredictions.some((p: cocoSsd.DetectedObject) => p.class === "cell phone");
-
-          if (hasMobilePhone) {
-            const now = Date.now();
-            if (now - lastWarningTimeRef.current > 5000) { // minimum 5s between warnings
-              warningCountRef.current += 1;
-              lastWarningTimeRef.current = now;
-              onWarningTriggered(warningCountRef.current, "Mobile phone detected in camera frame!");
-              if (warningCountRef.current >= maxWarnings) {
-                onAutoSubmit();
-              }
-            }
-          } else if (predictions.length > 1) {
-            const now = Date.now();
-            if (now - lastWarningTimeRef.current > 5000) { // minimum 5s between warnings
-              warningCountRef.current += 1;
-              lastWarningTimeRef.current = now;
-              onWarningTriggered(warningCountRef.current, "Multiple people detected in camera frame!");
-              if (warningCountRef.current >= maxWarnings) {
-                onAutoSubmit();
-              }
-            }
-          }
-        }, 2000);
-
-      } catch (err) {
-        console.error("Proctoring setup failed", err);
+    const reportSignal = (
+      type: "noise" | "multiple_people" | "mobile_phone",
+      message: string,
+    ) => {
+      const now = Date.now();
+      if (now - lastWarningTimeRef.current <= 5000) return;
+      warningCountRef.current += 1;
+      lastWarningTimeRef.current = now;
+      onWarningTriggered(warningCountRef.current, message);
+      onSignal?.({ type, occurredAt: new Date(now).toISOString(), message });
+      if (autoSubmitOnMaxWarnings && warningCountRef.current >= maxWarnings) {
+        onAutoSubmit();
       }
     };
 
-    setupProctoring();
+    const setup = async () => {
+      media = stream ?? await navigator.mediaDevices.getUserMedia({
+        video: cameraConstraints, audio: detectNoise,
+      });
+      if (signal.aborted) {
+        if (!stream) media.getTracks().forEach(track => track.stop());
+        return;
+      }
+      const camera = media.getVideoTracks()[0];
+      const mic = media.getAudioTracks()[0];
+      if (!camera || camera.readyState === "ended" || (detectNoise && (!mic || mic.readyState === "ended"))) {
+        throw new Error("Reconnect your camera and microphone and retry the test.");
+      }
+      for (const track of media.getTracks()) {
+        track.addEventListener("ended", () => {
+          fail(track.kind === "video" ? "Camera disconnected. Reconnect it and retry." : "Microphone disconnected. Reconnect it and retry.");
+        }, { signal });
+      }
+
+      const hasFrame = monitorVideo(video, media, signal);
+      if (detectNoise) {
+        context ??= new AudioContext();
+        contextRef.current = context;
+        if (context.state !== "running") void context.resume().catch(() => undefined);
+        const readLevel = microphoneLevel(context, media, signal);
+        audioInterval = window.setInterval(() => {
+          if (signal.aborted) return;
+          const suspended = context?.state !== "running";
+          setResumeNeeded(suspended);
+          if (suspended || !isLive(mic)) {
+            setMicLevel(null);
+            loudSamples = 0;
+            return;
+          }
+          const rms = readLevel();
+          setMicLevel(rms);
+          loudSamples = ready && rms >= 0.18 ? loudSamples + 1 : 0;
+          if (loudSamples >= 3) {
+            loudSamples = 0;
+            reportSignal("noise", "A sustained high ambient audio level was detected.");
+          }
+        }, 250);
+      }
+
+      await waitForInput(hasFrame, signal, cameraFailure);
+      setCameraStatus("Checking face");
+      models ??= loadModels().catch(error => {
+        models = undefined;
+        throw error;
+      });
+      const [faces, objects] = await models;
+      if (signal.aborted) return;
+      // Both models should evaluate the same frame at its native aspect ratio.
+      const frame = document.createElement("canvas");
+      const drawing = frame.getContext("2d", { willReadFrequently: true });
+      if (!drawing) throw new Error("Unable to read the camera preview in this browser.");
+
+      const analyse = async () => {
+        if (analysing || signal.aborted) return;
+        analysing = true;
+        try {
+          if (!hasFrame()) {
+            setCameraStatus("Camera paused");
+            if (ready) return;
+            await waitForInput(hasFrame, signal, cameraFailure);
+          }
+          const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+          frame.width = Math.round(video.videoWidth * scale);
+          frame.height = Math.round(video.videoHeight * scale);
+          drawing.drawImage(video, 0, 0, frame.width, frame.height);
+          const predictions = await faces.estimateFaces(frame, false);
+          if (signal.aborted) return;
+          const items = await objects.detect(frame);
+          if (signal.aborted) return;
+          failures = 0;
+          if (!ready && detectNoise) {
+            await waitForInput(() => context?.state === "running" && isLive(mic), signal,
+              "Microphone paused. Unmute it and allow browser audio, then retry.");
+          }
+          // CPU inference can block frame callbacks longer than the freshness
+          // window. Let a new frame arrive before deciding the camera stopped.
+          if (!hasFrame()) {
+            if (ready) {
+              await new Promise(resolve => window.setTimeout(resolve, 150));
+              if (signal.aborted) return;
+              if (!hasFrame()) {
+                setCameraStatus("Camera paused");
+                return;
+              }
+            } else {
+              await waitForInput(hasFrame, signal, cameraFailure);
+            }
+          }
+          setCameraStatus(predictions.length === 0 ? "No face in view" :
+            predictions.length > 1 ? "Multiple faces" : "Face detected");
+          if (!ready) {
+            ready = true;
+            onSetupStatus?.("ready");
+            return;
+          }
+          if (items.some(item => item.class === "cell phone")) {
+            reportSignal("mobile_phone", "A mobile phone was detected in the camera frame.");
+          } else if (predictions.length > 1) {
+            reportSignal("multiple_people", "Multiple people were detected in the camera frame.");
+          }
+        } catch (error) {
+          if (signal.aborted) return;
+          if (error instanceof InputTimeout) {
+            fail(error.message);
+            return;
+          }
+          console.error("Proctoring frame analysis failed", error);
+          setCameraStatus("Retrying camera");
+          if (++failures >= 3) fail("Camera analysis failed. Restart the test to retry.");
+        } finally {
+          analysing = false;
+        }
+      };
+      detectionInterval = window.setInterval(analyse, 2000);
+      await analyse();
+    };
+
+    void setup().catch(error => {
+      if (signal.aborted) return;
+      console.error("Proctoring setup failed", error);
+      fail(error instanceof Error ? error.message : "Camera or microphone checks could not start.");
+    });
 
     return () => {
-      if (detectionInterval) clearInterval(detectionInterval);
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      controller.abort();
+      window.clearInterval(detectionInterval);
+      window.clearInterval(audioInterval);
+      if (!stream) media?.getTracks().forEach(track => track.stop());
+      if (!suppliedAudioContext && context) void context.close();
+      contextRef.current = null;
     };
-  }, [maxWarnings, onWarningTriggered, onAutoSubmit]);
+  }, [
+    autoSubmitOnMaxWarnings,
+    detectNoise,
+    maxWarnings,
+    onAutoSubmit,
+    onSetupStatus,
+    onSignal,
+    onWarningTriggered,
+    stream,
+    suppliedAudioContext,
+  ]);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 overflow-hidden rounded-2xl border-4 border-slate-800 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-      <video
-        ref={videoRef}
-        className="h-32 w-48 object-cover bg-black"
-        muted
-        playsInline
-      />
-      {!isModelLoaded && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm">
-          <span className="text-xs font-medium text-emerald-400 animate-pulse">Initializing Security...</span>
-        </div>
-      )}
-      <div className="absolute top-2 left-2 rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-bold text-white tracking-wider flex items-center gap-1">
-        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> REC
+    <div className="proctoring-preview">
+      <video ref={videoRef} autoPlay muted playsInline aria-label="Live camera preview" />
+      <div>
+        <span role="status">{cameraStatus}</span>
+        {detectNoise && (resumeNeeded ? (
+          <button type="button" onClick={() => void contextRef.current?.resume()}>Resume mic</button>
+        ) : (
+          <span className="proctoring-audio">
+            <span aria-hidden="true"><i style={{ width: Math.min(100, Math.sqrt(micLevel ?? 0) * 350) + "%" }} /></span>
+            {micLevel === null ? "Mic paused" : micLevel >= micThreshold ? "Mic active" : "Mic quiet"}
+          </span>
+        ))}
       </div>
-      {/* Inline video preview warning removed — caller shows toast via onWarningTriggered */}
     </div>
   );
 }

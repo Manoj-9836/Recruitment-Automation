@@ -7,14 +7,23 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+from random import choice
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, func
+from sqlalchemy.orm import defer, load_only
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.models.recruitment import CandidateModel, InterviewMeetingModel, JobPostingModel, RoundScoreModel
+from app.db.models.recruitment import (
+    CandidateModel,
+    InterviewLoopModel,
+    InterviewMeetingModel,
+    JobPostingModel,
+    RoundScoreModel,
+)
 from app.services.email_service import EmailService
+from app.services.interview_loops import session_key, zoom_access
 from app.services.google_calendar_client import (
     delete_event,
     fetch_freebusy,
@@ -63,7 +72,7 @@ def find_free_slots(
     try:
         tz = ZoneInfo(tz_name)
     except Exception:
-        tz = ZoneInfo("UTC")
+        tz = timezone.utc
         tz_name = "UTC"
 
     now_local = datetime.now(tz)
@@ -115,7 +124,36 @@ def _safe_pick_slot_adk(
         return 0
 
 
-async def schedule_interview_for_candidate(
+async def schedule_interview_for_candidate(db: AsyncSession, *, candidate_id: str, duration_minutes: int,
+                                          tz_name: str, work_start_hour: int, work_end_hour: int,
+                                          interview_type: str = "hr", break_minutes: int = 0):
+    candidate = await db.get(CandidateModel, candidate_id)
+    if candidate is None:
+        raise ValueError("Candidate not found.")
+    meetings = await db.scalars(select(InterviewMeetingModel).where(
+        InterviewMeetingModel.meeting_status != "cancelled", InterviewMeetingModel.end_at >= datetime.now(timezone.utc)))
+    busy = [(_utc(m.start_at) - timedelta(minutes=break_minutes), _utc(m.end_at) + timedelta(minutes=break_minutes)) for m in meetings]
+    slots = find_free_slots(busy, tz_name=tz_name, duration_minutes=duration_minutes,
+                            work_start_hour=work_start_hour, work_end_hour=work_end_hour, max_slots=500)
+    if not slots:
+        raise RuntimeError("No interview slots available in these working hours.")
+    start, end = choice(slots)
+    row = InterviewMeetingModel(id=uuid4().hex, candidate_id=candidate.id, candidate_name=candidate.candidate_name,
+        candidate_email=candidate.email, job_role=candidate.job_role, title=f"{interview_type.upper()} interview",
+        interview_type=interview_type.lower(), timezone=tz_name, start_at=start, end_at=end, meeting_status="scheduled")
+    db.add(row)
+    if candidate.status == "pending":
+        candidate.status = "selected"
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+def _utc(value: datetime):
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+async def schedule_interview_with_integrations(
     db: AsyncSession,
     *,
     candidate_id: str,
@@ -183,8 +221,8 @@ def interview_meeting_to_dict(row: InterviewMeetingModel) -> dict[str, Any]:
         "jobRole": row.job_role,
         "candidateEmail": row.candidate_email,
         "title": row.title,
-        "startAt": row.start_at.isoformat().replace("+00:00", "Z"),
-        "endAt": row.end_at.isoformat().replace("+00:00", "Z"),
+        "startAt": _utc(row.start_at).isoformat().replace("+00:00", "Z"),
+        "endAt": _utc(row.end_at).isoformat().replace("+00:00", "Z"),
         "timezone": row.timezone,
         "interviewType": row.interview_type,
         "meetingStatus": row.meeting_status,
@@ -198,11 +236,68 @@ def interview_meeting_to_dict(row: InterviewMeetingModel) -> dict[str, Any]:
     }
 
 
-async def list_meetings(db: AsyncSession) -> list[dict[str, Any]]:
-    result = await db.scalars(
-        select(InterviewMeetingModel).order_by(InterviewMeetingModel.start_at.desc())
-    )
-    return [interview_meeting_to_dict(r) for r in result]
+async def list_meetings(db: AsyncSession, start=None, end=None) -> list[dict[str, Any]]:
+    from app.services.interview_policy import ZONE
+    meetings = select(InterviewMeetingModel).options(defer(InterviewMeetingModel.analytics_payload)).where(
+        InterviewMeetingModel.meeting_status != "cancelled")
+    booked = (select(InterviewLoopModel, CandidateModel)
+              .options(load_only(CandidateModel.id, CandidateModel.candidate_name, CandidateModel.job_role,
+                                 CandidateModel.email))
+              .join(CandidateModel, CandidateModel.id == InterviewLoopModel.candidate_id)
+              .where(InterviewLoopModel.booked.is_(True)))
+    if start:
+        meetings = meetings.where(InterviewMeetingModel.start_at >= start)
+        booked = booked.where(InterviewLoopModel.day >= start.astimezone(ZoneInfo(ZONE)).date().isoformat())
+    if end:
+        meetings = meetings.where(InterviewMeetingModel.start_at < end)
+        booked = booked.where(InterviewLoopModel.day <= end.astimezone(ZoneInfo(ZONE)).date().isoformat())
+    result = await db.scalars(meetings.order_by(InterviewMeetingModel.start_at.desc()))
+    items = [interview_meeting_to_dict(row) for row in result]
+    loops = await db.execute(booked)
+    for loop, candidate in loops.all():
+        for item in _booked_loop_calendar_items(loop, candidate):
+            when = datetime.fromisoformat(item["startAt"])
+            if (not start or when >= start) and (not end or when < end):
+                items.append(item)
+
+    return sorted({item["id"]:item for item in reversed(items)}.values(), key=lambda item: item["startAt"], reverse=True)
+
+
+def _booked_loop_calendar_items(
+    loop: InterviewLoopModel,
+    candidate: CandidateModel,
+) -> list[dict[str, Any]]:
+    from app.services.interview_policy import ZONE, START_HOUR, STEP, MINUTES
+    tz = ZoneInfo(ZONE)
+    day = date.fromisoformat(loop.day)
+    day_start = datetime.combine(day, time(START_HOUR), tzinfo=tz)
+    items: list[dict[str, Any]] = []
+    for index, session in enumerate(loop.sessions or []):
+        start = day_start + timedelta(minutes=int(session["start"]) * STEP)
+        end = start + timedelta(minutes=MINUTES)
+        items.append(
+            {
+                "id": f"loop-{loop.candidate_id}-{loop.day}-{index}",
+                "candidateId": candidate.id,
+                "candidateName": candidate.candidate_name,
+                "jobRole": candidate.job_role,
+                "candidateEmail": candidate.email,
+                "title": (f"{session['type']} interview · {session['name']}" if session.get("name") else f"Onsite session {index + 1}"),
+                "startAt": start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "endAt": end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "timezone": "Asia/Kolkata",
+                "interviewType": "onsite",
+                "meetingStatus": "scheduled",
+                "zoomJoinUrl": session.get("zoomJoinUrl"),
+                "zoomMeetingId": None,
+                "googleEventId": None,
+                "fullscreenWarnings": 0,
+                "confidenceScore": None,
+                "eyeContactScore": None,
+                "finalScore": None,
+            }
+        )
+    return items
 
 
 async def list_meetings_for_candidate(db: AsyncSession, *, candidate_id: str) -> list[dict[str, Any]]:
@@ -211,7 +306,24 @@ async def list_meetings_for_candidate(db: AsyncSession, *, candidate_id: str) ->
         .where(InterviewMeetingModel.candidate_id == candidate_id)
         .order_by(InterviewMeetingModel.start_at.asc())
     )
-    return [interview_meeting_to_dict(r) for r in result]
+    # Materialized loop rows can outlive a cancellation. Only the current
+    # booking is authoritative for loop rooms and their access state.
+    items = {r.id: interview_meeting_to_dict(r) for r in result if not r.id.startswith("loop-")}
+    loop = await db.get(InterviewLoopModel, candidate_id)
+    if loop and loop.booked:
+        candidate = await db.get(CandidateModel, candidate_id)
+        if candidate:
+            for slot, item in zip(loop.sessions, _booked_loop_calendar_items(loop, candidate)):
+                if slot.get("zoomJoinUrl"):
+                    access = zoom_access(loop.day, slot)
+                    item["sessionKey"] = session_key(candidate_id, loop.day, slot)
+                    item["zoomAccess"] = access
+                    if access != "open":
+                        item["zoomJoinUrl"] = None
+                    if access == "ended":
+                        item["meetingStatus"] = "completed"
+                items[item["id"]] = item
+    return sorted(items.values(), key=lambda item: item["startAt"])
 
 
 async def shortlist_candidates_for_tr(
@@ -219,60 +331,34 @@ async def shortlist_candidates_for_tr(
     *,
     threshold: int,
 ) -> list[dict[str, Any]]:
-    candidates = (await db.scalars(select(CandidateModel))).all()
-    jobs = (await db.scalars(select(JobPostingModel))).all()
-    scores = (await db.scalars(select(RoundScoreModel).where(RoundScoreModel.is_completed.is_(True)))).all()
-    meetings = (await db.scalars(select(InterviewMeetingModel))).all()
-
-    candidate_by_id = {c.id: c for c in candidates}
-    job_by_id = {j.id: j for j in jobs}
-    has_tr_meeting = {
-        m.candidate_id
-        for m in meetings
-        if (m.interview_type or "hr").lower() == "tr" and (m.meeting_status or "scheduled").lower() != "cancelled"
-    }
-
-    grouped: dict[tuple[str, str], list[RoundScoreModel]] = {}
-    for score in scores:
-        key = (score.candidate_id, score.job_id)
-        grouped.setdefault(key, []).append(score)
-
-    shortlisted: list[dict[str, Any]] = []
-    for (candidate_id, job_id), items in grouped.items():
-        candidate = candidate_by_id.get(candidate_id)
-        job = job_by_id.get(job_id)
-        if candidate is None or job is None:
-            continue
-        if candidate.id in has_tr_meeting:
-            continue
-
-        required_rounds = len(job.interview_rounds or [])
-        if required_rounds <= 0:
-            continue
-
-        completed_round_indexes = {s.round_index for s in items if s.is_completed}
-        if len(completed_round_indexes) < required_rounds:
-            continue
-
-        avg_score = sum(s.percentage for s in items) / max(1, len(items))
-        if avg_score < threshold:
-            continue
-
-        shortlisted.append(
-            {
-                "candidateId": candidate.id,
-                "candidateName": candidate.candidate_name,
-                "candidateEmail": candidate.email,
-                "jobRole": candidate.job_role,
-                "averageScore": round(avg_score, 2),
-            }
-        )
-
-    shortlisted.sort(key=lambda x: x["averageScore"], reverse=True)
-    return shortlisted
+    C, J, M, S = CandidateModel, JobPostingModel, InterviewMeetingModel, RoundScoreModel
+    average = func.avg(S.percentage)
+    scores = (select(S.candidate_id, S.job_id, func.count(func.distinct(S.round_index)).label("completed"),
+                     average.label("average"))
+              .where(S.is_completed.is_(True)).group_by(S.candidate_id, S.job_id)
+              .having(average >= threshold).subquery())
+    existing = select(M.id).where(M.candidate_id == C.id, func.lower(M.interview_type) == "tr",
+                                   func.lower(M.meeting_status) != "cancelled").exists()
+    rows = await db.execute(select(C.id, C.candidate_name, C.email, C.job_role,
+                                   J.interview_rounds, scores.c.completed, scores.c.average)
+        .select_from(C).join(scores, (scores.c.candidate_id == C.id) & (scores.c.job_id == C.job_id)).join(J, J.id == scores.c.job_id)
+        .where(~existing).order_by(scores.c.average.desc(), C.id))
+    return [dict(candidateId=row.id, candidateName=row.candidate_name, candidateEmail=row.email,
+                 jobRole=row.job_role, averageScore=round(float(row.average), 2))
+            for row in rows if row.interview_rounds and row.completed >= len(row.interview_rounds)]
 
 
-async def schedule_shortlisted_candidates(
+async def schedule_shortlisted_candidates(db: AsyncSession, *, threshold: int, **options):
+    scheduled, failed = [], []
+    for item in await shortlist_candidates_for_tr(db, threshold=threshold):
+        try:
+            scheduled.append(await schedule_interview_for_candidate(db, candidate_id=item["candidateId"], **options))
+        except (RuntimeError, ValueError) as exc:
+            failed.append(f"{item['candidateName']}: {exc}")
+    return scheduled, failed
+
+
+async def schedule_shortlisted_with_integrations(
     db: AsyncSession,
     *,
     threshold: int,
@@ -361,43 +447,6 @@ async def mark_meeting_status(
     await db.commit()
     await db.refresh(row)
 
-    # After TR completion, auto-schedule HR interview when candidate performance is above threshold.
-    if status_value == "completed" and (row.interview_type or "").lower() == "tr":
-        scores = (
-            await db.scalars(
-                select(RoundScoreModel).where(
-                    RoundScoreModel.candidate_id == row.candidate_id,
-                    RoundScoreModel.is_completed.is_(True),
-                )
-            )
-        ).all()
-
-        avg_percentage = (sum(score.percentage for score in scores) / len(scores)) if scores else 0.0
-
-        existing_hr_meeting = await db.scalar(
-            select(InterviewMeetingModel).where(
-                InterviewMeetingModel.candidate_id == row.candidate_id,
-                InterviewMeetingModel.interview_type == "hr",
-                InterviewMeetingModel.meeting_status != "cancelled",
-            )
-        )
-
-        if avg_percentage > 50 and existing_hr_meeting is None:
-            duration_minutes = max(15, int((row.end_at - row.start_at).total_seconds() // 60))
-            try:
-                await schedule_interview_for_candidate(
-                    db,
-                    candidate_id=row.candidate_id,
-                    duration_minutes=duration_minutes,
-                    tz_name=row.timezone or "UTC",
-                    work_start_hour=9,
-                    work_end_hour=17,
-                    interview_type="hr",
-                )
-            except Exception:
-                # TR completion should still succeed even if HR auto-scheduling fails.
-                pass
-
     return row
 
 
@@ -405,7 +454,8 @@ async def increment_fullscreen_warning(db: AsyncSession, *, meeting_id: str) -> 
     row = await db.scalar(select(InterviewMeetingModel).where(InterviewMeetingModel.id == meeting_id))
     if row is None:
         raise ValueError("Meeting not found.")
-    row.fullscreen_warnings = int(row.fullscreen_warnings or 0) + 1
+    await db.execute(InterviewMeetingModel.__table__.update().where(
+        InterviewMeetingModel.id == meeting_id).values(fullscreen_warnings=InterviewMeetingModel.fullscreen_warnings + 1))
     await db.commit()
     await db.refresh(row)
     return row
@@ -428,7 +478,7 @@ async def save_meeting_analytics(
     row.eye_contact_score = eye_contact_score if eye_contact_score is not None else row.eye_contact_score
     row.final_score = final_score if final_score is not None else row.final_score
 
-    payload = row.analytics_payload or {}
+    payload = dict(row.analytics_payload or {})
     payload[str(source)] = {
         "confidenceScore": confidence_score,
         "eyeContactScore": eye_contact_score,
@@ -552,6 +602,14 @@ async def _create_meeting_with_slot(
 
 
 async def delete_interview_meeting(db: AsyncSession, *, meeting_id: str) -> None:
+    row = await db.get(InterviewMeetingModel, meeting_id)
+    if row is None:
+        raise ValueError("Meeting not found.")
+    await db.delete(row)
+    await db.commit()
+
+
+async def delete_interview_with_integrations(db: AsyncSession, *, meeting_id: str) -> None:
     """Remove Zoom + Google Calendar events, email candidate, clear candidate link, delete row."""
     row = await db.scalar(select(InterviewMeetingModel).where(InterviewMeetingModel.id == meeting_id))
     if row is None:
@@ -614,7 +672,20 @@ def _parse_iso_to_utc(value: str) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
-async def update_interview_meeting(
+async def update_interview_meeting(db: AsyncSession, *, meeting_id: str, start_iso: str, end_iso: str, tz_name: str):
+    row = await db.get(InterviewMeetingModel, meeting_id)
+    if row is None:
+        raise ValueError("Meeting not found.")
+    start, end = _parse_iso_to_utc(start_iso), _parse_iso_to_utc(end_iso)
+    if end - start < timedelta(minutes=15):
+        raise ValueError("Meeting must be at least 15 minutes.")
+    row.start_at, row.end_at, row.timezone = start, end, tz_name
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def update_interview_with_integrations(
     db: AsyncSession,
     *,
     meeting_id: str,

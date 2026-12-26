@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { mergeChanges, retryDelay } from "@/lib/paging";
+import { isAxiosError } from "axios";
+import { openTestDevices, checkDevice } from "@/components/proctoring/mediaChecks";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { ThemeProvider } from "next-themes";
-import { AnimatePresence, motion } from "framer-motion";
+import { DeskMark } from "@/components/layout/DeskShell";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ToastContainer } from "react-toastify";
 import { toast } from "react-toastify";
-import { AlertTriangle, Briefcase, CheckCircle2, Clock3, Code2, FileDown, Loader2, Mic, Sparkles, Target, Video } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, FileDown, Loader2, Mic, Target, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,23 +19,36 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AccountSetup, RecruiterWorkspace } from "@/components/hr/RecruiterWorkspace";
 import LoginScreen from "@/components/auth/LoginScreen";
 import JobApplicationForm from "@/components/auth/JobApplicationForm";
 import HRDashboard from "@/components/hr/HRDashboard";
-import ProctoringOverlay from "@/components/proctoring/ProctoringOverlay";
+import CandidateInterviews from "@/components/common/CandidateInterviews";
 import PortalInterviewRoom from "@/components/common/PortalInterviewRoom";
 import { INTERVIEW_ROUNDS } from "@/data/recruitment";
-import CodingAssessment from "@/components/CodingAssessment";
-import { fetchCandidateInterviews, fetchCandidates, fetchJobs, loginWithCredentials, reportInterviewWarning, saveCandidates, saveInterviewAnalytics, candidateLogin, getCandidateToken, clearCandidateTokens, verifyCandidateToken, setAuthToken, generateInterviewQuestions, submitRoundScore, getCandidateRoundScores } from "@/lib/api";
+import { fetchCandidateInterviews, candidateChanges, streamCandidates, fetchCandidates, fetchJobs, loginWithCredentials, reportInterviewWarning, candidateLogin, clearCandidateTokens, verifyCandidateToken, setHrAuthToken, loadRoundQuestions, submitRoundScore, getCandidateRoundScores } from "@/lib/api";
 import type { InterviewMeeting, JobPosting, ResumeCandidate, Role } from "@/types/recruitment";
 import "react-toastify/dist/ReactToastify.css";
 import "./App.css";
+import "./desk.css";
+import "./desk-panels.css";
+import "./compact-desk.css";
+import "./reference-workspace.css";
+import "./components/hr/jobs-workspace.css";
+import CandidateWorkspace from "@/components/candidate/CandidateWorkspace";
+import "./components/candidate/candidate-workspace.css";
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+
+const CandidateScreening = lazy(() => import("@/components/screening/CandidateScreening"));
+const ProctoringOverlay = lazy(() => import("@/components/proctoring/ProctoringOverlay"));
+type CodingSolution = import("@/components/CodingAssessment/CodingIDE").Solution;
+type CodingQuestion = import("@/components/CodingAssessment/types").CodingQuestion;
+const CodingAssessment = lazy(() => import("@/components/CodingAssessment"));
 
 type InterviewQuestion = {
   id: string;
   question: string;
   options: string[];
-  correctOptionIndex: number;
 };
 
 type RoundScore = {
@@ -51,12 +67,18 @@ type ReportCardData = {
   roundScores: RoundScore[];
 };
 
-const HR_SESSION_STORAGE_KEY = "hireos-hr-session";
-
-
-
 function App() {
-  const applySlug = new URLSearchParams(window.location.search).get("apply");
+  const params = new URLSearchParams(window.location.search);
+  const [setup,setSetup] = useState(()=>{
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    for (const audience of ["candidate","recruiter"] as const) {
+      const token = fragment.get("setup-"+audience);
+      if (token) return {audience,token};
+    }
+    return null;
+  });
+  const previewApplication = !params.has("apply") && params.has("previewApplication");
+  const applySlug = params.get("apply") ?? params.get("previewApplication");
   const [isLoginLoading, setIsLoginLoading] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
@@ -69,128 +91,90 @@ function App() {
   const [resumeData, setResumeData] = useState<ResumeCandidate[]>([]);
 
   const [jobPostings, setJobPostings] = useState<JobPosting[]>([]);
-  const syncWarningShownRef = useRef(false);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
-    if (applySlug) return;
-    if (getCandidateToken()) return;
-
-    const raw = localStorage.getItem(HR_SESSION_STORAGE_KEY);
-    if (!raw) return;
-
-    try {
-      const parsed = JSON.parse(raw) as { role?: Role; username?: string };
-      if (parsed.role === "hr") {
-        setRole("hr");
-        setIsAuthenticated(true);
-        if (parsed.username) {
-          setUsername(parsed.username);
-        }
-      }
-    } catch {
-      localStorage.removeItem(HR_SESSION_STORAGE_KEY);
-    }
-  }, [applySlug]);
-
-  // Check for existing candidate token on app load
-  useEffect(() => {
-    const checkCandidateToken = async () => {
-      if (applySlug) return; // Skip if on application page
-
-      const token = getCandidateToken();
-      if (!token) return;
-
-      try {
-        // Set the token in the API client first
-        setAuthToken(token);
-        
-        // Verify token is still valid
-        const verification = await verifyCandidateToken(token);
-        if (verification.valid) {
-          setCandidateId(verification.candidateId);
-          setRole("candidate");
-          setIsAuthenticated(true);
-        } else {
-          // Token is invalid, clear it
-          clearCandidateTokens();
-        }
-      } catch {
-        // Token verification failed, clear it
-        clearCandidateTokens();
-      }
-    };
-
-    checkCandidateToken();
-  }, [applySlug]);
+    clearCandidateTokens();
+    setHrAuthToken(null);
+  }, []);
 
   useEffect(() => {
-    if (applySlug) {
-      setIsHydratingFromBackend(false);
+    if (applySlug || !isAuthenticated || role === "recruiter") {
       return;
     }
 
-    let isDisposed = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const hr = role === "hr";
+    let cursor: string | undefined;
+    let timer = 0;
+    let ready = false;
+    let failures = 0;
+    setIsHydratingFromBackend(true);
 
-    const loadBackendData = async () => {
+    async function connect() {
+      timer = 0;
       try {
-        const [remoteCandidates, remoteJobs] = await Promise.all([fetchCandidates(), fetchJobs()]);
-        if (isDisposed) {
-          return;
+        if (!ready) {
+          // Take the watermark before paging. The stream replays any commits
+          // made during hydration, then waits for changes on this connection.
+          if (hr) cursor = (await candidateChanges(undefined, signal)).cursor;
+          const [items, jobs] = await Promise.all([fetchCandidates(hr, signal), fetchJobs(signal)]);
+          if (signal.aborted) return;
+          setResumeData(items);
+          setJobPostings(jobs);
+          setBackendConnected(true);
+          setIsHydratingFromBackend(false);
+          ready = true;
+          failures = 0;
         }
-
-        setResumeData(remoteCandidates);
-        setJobPostings(remoteJobs);
-        setBackendConnected(true);
-        syncWarningShownRef.current = false;
-      } catch {
-        if (!isDisposed) {
-          setBackendConnected(false);
-          setResumeData([]);
-          setJobPostings([]);
-          if (!syncWarningShownRef.current) {
-            toast.info("Backend is not reachable. No applications to display until backend is available.");
-            syncWarningShownRef.current = true;
+        await streamCandidates(cursor, signal, ({items, deleted, cursor: next}) => {
+          if (signal.aborted) return;
+          if (hr) {
+            if (!next || !deleted) throw new Error("Invalid candidate feed cursor");
+            if (items.length || deleted.length) {
+              setResumeData(previous => mergeChanges(previous, {items, deleted}));
+            }
+            cursor = next;
+          } else {
+            setResumeData(items);
           }
-        }
-      } finally {
-        if (!isDisposed) {
+          failures = 0;
+        });
+      } catch (error) {
+        if (signal.aborted) return;
+        const denied = isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0);
+        if (!ready || denied) {
+          setBackendConnected(false);
           setIsHydratingFromBackend(false);
         }
+        if (denied) return;
       }
-    };
-
-    void loadBackendData();
-
+      if (!signal.aborted) {
+        timer = window.setTimeout(connect, retryDelay(ready ? 1000 : 5000, failures++) + Math.random() * 500);
+      }
+    }
+    function resume() {
+      if (timer && !document.hidden) {
+        window.clearTimeout(timer);
+        void connect();
+      }
+    }
+    void connect();
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
     return () => {
-      isDisposed = true;
+      controller.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [applySlug]);
+  }, [applySlug, isAuthenticated, role, reloadCount]);
 
-  useEffect(() => {
-    if (applySlug) {
-      return;
-    }
-
-    if (isHydratingFromBackend || !backendConnected) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      void saveCandidates(resumeData).catch(() => {
-        setBackendConnected(false);
-        if (!syncWarningShownRef.current) {
-          toast.warning("Lost connection to backend. Updates will not sync until reconnection.");
-          syncWarningShownRef.current = true;
-        }
-      });
-    }, 300);
-
-    return () => window.clearTimeout(timer);
-  }, [applySlug, resumeData, isHydratingFromBackend, backendConnected]);
 
   const onLogin = async (role: "hr" | "candidate") => {
     const normalizedUsername = username.trim().toLowerCase();
-    const normalizedPassword = password.trim();
+    const normalizedPassword = password;
 
     if (!normalizedUsername || !normalizedPassword) {
       setLoginError("Enter username and password.");
@@ -203,43 +187,26 @@ function App() {
       if (role === "hr") {
         // HR Login
         const response = await loginWithCredentials(normalizedUsername, normalizedPassword);
-        if (!response.authenticated) {
-          setLoginError(response.message);
+        if (!response.authenticated || !response.access_token) {
+          setLoginError(response.message || "Login failed. Check email and password.");
           return;
-        }
-
-        try {
-          const [remoteCandidates, remoteJobs] = await Promise.all([
-            fetchCandidates(),
-            fetchJobs(),
-          ]);
-          setResumeData(remoteCandidates);
-          setJobPostings(remoteJobs);
-          setBackendConnected(true);
-        } catch {
-          setBackendConnected(false);
         }
 
         setRole(response.role);
         setLoginError("");
         setIsAuthenticated(true);
-        localStorage.setItem(
-          HR_SESSION_STORAGE_KEY,
-          JSON.stringify({ role: "hr", username: normalizedUsername }),
-        );
       } else {
         // Candidate Login
         try {
-          const tokenResponse = await candidateLogin(normalizedUsername, normalizedPassword);
+          await candidateLogin(normalizedUsername, normalizedPassword);
           
           // Verify token and get candidate info
-          const verifyResponse = await verifyCandidateToken(tokenResponse.access_token);
+          const verifyResponse = await verifyCandidateToken();
           
           setCandidateId(verifyResponse.candidateId);
           setRole("candidate");
           setLoginError("");
           setIsAuthenticated(true);
-          localStorage.removeItem(HR_SESSION_STORAGE_KEY);
         } catch (err) {
           const error = err as { response?: { data?: { detail?: string } } };
           const errorMessage =
@@ -270,8 +237,12 @@ function App() {
   };
 
   const onLogout = () => {
-    localStorage.removeItem(HR_SESSION_STORAGE_KEY);
+    setIsHydratingFromBackend(true);
+    setBackendConnected(false);
+    setResumeData([]);
+    setJobPostings([]);
     clearCandidateTokens(); // Clear JWT tokens
+    setHrAuthToken(null);
     setIsAuthenticated(false);
     setRole(null);
     setUsername("");
@@ -280,20 +251,11 @@ function App() {
     setCandidateId(null);
   };
 
-  const onRefreshHrRecords = async () => {
-    const [remoteCandidates, remoteJobs] = await Promise.all([fetchCandidates(), fetchJobs()]);
-    setResumeData(remoteCandidates);
-    setJobPostings(remoteJobs);
-    setBackendConnected(true);
-    syncWarningShownRef.current = false;
-  };
-
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <div className="min-h-screen overflow-x-hidden bg-black text-white">
+      <div className="min-h-screen bg-background text-foreground">
         <AnimatePresence mode="wait">
-          {applySlug ? (
-            <JobApplicationForm key="apply" applySlug={applySlug} />
+          {setup ? <AccountSetup {...setup} onDone={email=>{window.history.replaceState(null,"",window.location.pathname+window.location.search);setSetup(null);setUsername(email);}}/> : applySlug ? (
+            <JobApplicationForm key="apply" applySlug={applySlug} preview={previewApplication} />
           ) : !isAuthenticated || !role ? (
             <LoginScreen
               key="login"
@@ -305,6 +267,12 @@ function App() {
               onLogin={onLogin}
               isLoading={isLoginLoading}
             />
+          ) : role === "recruiter" ? <RecruiterWorkspace onLogout={onLogout}/> : isHydratingFromBackend || !backendConnected ? (
+            <div className="portal-canvas grid place-items-center p-5"><section className="desk-panel p-6 space-y-4" role="status">
+              <span className="portal-brand"><DeskMark /> HireFlow</span>
+              <h2>{isHydratingFromBackend ? "Opening your workspace…" : "Workspace unavailable"}</h2>
+              {!isHydratingFromBackend && <><p>The recruitment service could not be reached.</p><div className="flex gap-2"><button className="ink-button" onClick={() => setReloadCount(n=>n+1)}>Try again</button><button className="paper-button" onClick={onLogout}>Sign out</button></div></>}
+            </section></div>
           ) : role === "hr" ? (
             <HRDashboard
               key="hr"
@@ -312,7 +280,6 @@ function App() {
               setResumes={setResumeData}
               jobs={jobPostings}
               setJobs={setJobPostings}
-              onRefresh={onRefreshHrRecords}
               onLogout={onLogout}
             />
           ) : role === "candidate" && candidateId ? (
@@ -327,17 +294,16 @@ function App() {
           ) : null}
         </AnimatePresence>
         <ToastContainer
-          position="top-right"
+          position="bottom-center"
           autoClose={2500}
-          hideProgressBar={false}
+          hideProgressBar
           newestOnTop
           closeOnClick
           pauseOnHover
           theme="dark"
-          toastStyle={{ fontFamily: "Lexend, sans-serif" }}
+          toastStyle={{ fontFamily: "var(--font-ui)", fontSize: 13 }}
         />
       </div>
-    </ThemeProvider>
   );
 }
 
@@ -350,18 +316,39 @@ type CandidateDashboardProps = {
 };
 
 function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }: CandidateDashboardProps) {
+  const reducedMotion = useReducedMotion();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const [workspaceTab,setWorkspaceTab] = useState<"Applications"|"Assessments"|"Interviews">(()=>new URLSearchParams(window.location.search).get("view")==="interviews"?"Interviews":"Applications");
   type PreflightCheckKey = "camera" | "microphone" | "environment";
   type PreflightCheckState = "idle" | "checking" | "passed" | "failed";
 
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(()=>{
+    const id=new URLSearchParams(window.location.search).get("application");
+    return resumes.some(person=>person.id===id) ? id : candidateId;
+  });
+  const [examChecksReady,setExamChecksReady]=useState(false);
   const [isInInterview, setIsInInterview] = useState(false);
   const [isExamWarningOpen, setIsExamWarningOpen] = useState(false);
   const [isPreflightOpen, setIsPreflightOpen] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [submitting,setSubmitting] = useState(false);
+  const submissionLock = useRef(false);
+  const codingTicket = useRef("");
+  const codingDrafts = useRef<Record<string,CodingSolution>>({});
+  const [proctorStream, setProctorStream] = useState<MediaStream | null>(null);
+  const [proctorAudioContext, setProctorAudioContext] = useState<AudioContext | null>(null);
+  useEffect(() => {
+    return () => {
+      proctorStream?.getTracks().forEach((track) => track.stop());
+      if (proctorAudioContext && proctorAudioContext.state !== "closed") {
+        void proctorAudioContext.close();
+      }
+    };
+  }, [proctorAudioContext, proctorStream]);
   const [hasEnteredFullscreen, setHasEnteredFullscreen] = useState(false);
   const [pendingLaunchRoundIndex, setPendingLaunchRoundIndex] = useState<number | null>(null);
   const [completedRoundsCount, setCompletedRoundsCount] = useState(0);
-  const [processingRoundIndex, setProcessingRoundIndex] = useState<number | null>(null);
+  const processingRoundIndex = submitting ? (pendingLaunchRoundIndex ?? 0) : null;
   const [preflightChecks, setPreflightChecks] = useState({
     camera: false,
     microphone: false,
@@ -377,40 +364,30 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     microphone: "",
     environment: "",
   });
+  const [roundDeadline, setRoundDeadline] = useState(0);
   const [currentRound, setCurrentRound] = useState(0);
   const [dynamicQuestionsByRound, setDynamicQuestionsByRound] = useState<Record<number, InterviewQuestion[]>>({});
-  const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+  const [isLoadingRound, setIsLoadingRound] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [selectedAnswersByRound, setSelectedAnswersByRound] = useState<Record<number, number[]>>({});
   const [reportCard, setReportCard] = useState<ReportCardData | null>(null);
   
-  // Carousel states
-  const [activeCarouselIndex, setActiveCarouselIndex] = useState(0);
-  const [carouselDirection, setCarouselDirection] = useState(0); // -1 for left, 1 for right
-  
-  // Round scores state - stores scores fetched from backend
+    // Round scores state - stores scores fetched from backend
   const [roundScores, setRoundScores] = useState<import("@/lib/api").RoundScore[]>([]);
-  const [, setIsLoadingRoundScores] = useState(false);
+  const [isLoadingRoundScores, setIsLoadingRoundScores] = useState(true);
+  const [scoreError,setScoreError]=useState(false);
+  const [scoreAttempt,retryScores]=useState(0);
 
   // Waiting window state
-  const [isWaitingToStart, setIsWaitingToStart] = useState(false);
-  const [waitingTimeLeft, setWaitingTimeLeft] = useState(60);
-  const [, setTimerInitial] = useState(60); // 60s first, then 30s
   const [isReadyToStart, setIsReadyToStart] = useState(false); // Show Start Exam button
   const [candidateMeetings, setCandidateMeetings] = useState<InterviewMeeting[]>([]);
   const [isMeetingsLoading, setIsMeetingsLoading] = useState(false);
+  const [meetingsError,setMeetingsError]=useState(false);
+  const [meetingsAttempt,retryMeetings]=useState(0);
   const [activePortalMeeting, setActivePortalMeeting] = useState<InterviewMeeting | null>(null);
   const [portalTalkingPoints, setPortalTalkingPoints] = useState<string[]>([]);
-  const waitingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Track if questions are ready
-  const questionsReadyRef = useRef(false);
   const autoSubmittedRef = useRef(false);
-  const completeInterviewRef = useRef<(forcedReason?: "fullscreen-exit" | "tab-switch" | "proctor-violation") => void>(() => {});
   const autoSubmitRoundRef = useRef<(reason: "fullscreen-exit" | "tab-switch" | "proctor-violation") => void>(() => {});
-  // Prevent duplicate round score submissions
-  const roundSubmissionInFlightRef = useRef<Set<number>>(new Set());
-  const roundSubmissionCompletedRef = useRef<Set<number>>(new Set());
-
   const selectedSource =
     resumes.find((item) => item.id === candidateId && (item.status === "selected" || item.authorizationStatus === "credentials_sent" || item.authorizationStatus === "authorized" || item.authorizationStatus === "portal_accessed")) ??
     resumes.find((item) => item.id === candidateId && item.status !== "interview_completed") ??
@@ -423,29 +400,14 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       ? [selectedSource]
       : [];
   const normalizedAppliedJobs = appliedResumeItems.map((item) =>
-    item.status === "pending" && (item.authorizationStatus === "authorized" || item.authorizationStatus === "credentials_sent" || item.authorizationStatus === "portal_accessed")
+    item.status === "pending" && !item.pipelineStage && (item.authorizationStatus === "authorized" || item.authorizationStatus === "credentials_sent" || item.authorizationStatus === "portal_accessed")
       ? { ...item, status: "selected" as const }
       : item,
   );
-  const selectedInterviewJob = selectedSource
-    ? selectedSource.status === "selected" || selectedSource.authorizationStatus === "authorized" || selectedSource.authorizationStatus === "credentials_sent" || selectedSource.authorizationStatus === "portal_accessed"
-      ? selectedSource
-      : { ...selectedSource, status: "selected" as const }
-    : null;
-
-  const completedSource =
-    resumes.find((item) => item.id === candidateId && item.status === "interview_completed") ??
-    null;
-  const completedInterviewJob = completedSource
-    ? completedSource.status === "interview_completed"
-      ? completedSource
-      : { ...completedSource, status: "interview_completed" as const }
-    : null;
-
-  const appliedJobs = normalizedAppliedJobs.length > 0 ? normalizedAppliedJobs : [completedInterviewJob, selectedInterviewJob].filter((item): item is ResumeCandidate => Boolean(item));
-  const showSelectedPopup = Boolean(selectedInterviewJob && !isInInterview && selectedJobId !== selectedInterviewJob.id);
-
+  const selectedInterviewJob = selectedSource;
+  const appliedJobs = normalizedAppliedJobs;
   const selectedJob = appliedJobs.find((item) => item.id === selectedJobId) ?? null;
+  const interviewApplicationId = selectedJob?.id ?? candidateId;
 
   useEffect(() => {
     if (resumes.length === 0 || !candidateEmail) {
@@ -458,12 +420,9 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       onLogout();
     }
   }, [candidateEmail, candidateId, onLogout, resumes]);
-  const actualJob = jobs.find((j) => selectedJob && j.title.toLowerCase() === selectedJob.jobRole.toLowerCase());
-  const selectedTrMeeting = candidateMeetings.find(
-    (meeting) =>
-      (meeting.interviewType ?? "").toLowerCase() === "tr" &&
-      (meeting.meetingStatus ?? "scheduled") !== "completed",
-  );
+  const actualJob =
+    jobs.find((job) => job.id === selectedJob?.jobId) ??
+    jobs.find((job) => selectedJob && job.title.toLowerCase() === selectedJob.jobRole.toLowerCase());
   const currentJobRounds = actualJob?.interviewRounds?.length 
     ? actualJob.interviewRounds.map((r: string | { name?: string }) => typeof r === 'string' ? r : r.name || String(r))
     : INTERVIEW_ROUNDS;
@@ -471,134 +430,79 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
   const currentRoundQuestions = dynamicQuestionsByRound[currentRound] ?? [];
   const allPreflightChecksDone = Object.values(preflightChecks).every(Boolean);
   const isAnyPreflightChecking = Object.values(preflightStatus).some((state) => state === "checking");
-  const roundDetails = currentJobRounds.map((name, i) =>
-    `Round ${i + 1}: ${name}`
-  );
-  const journeySteps = [
-    "Application Submitted",
-    "HR Screening",
-    ...currentJobRounds.map((round) => `Round: ${round}`),
-    "Interview Invitation",
-    "Final Decision",
-  ];
-
-  const handleSelectJob = (job: ResumeCandidate) => {
-    if (selectedJobId !== job.id) {
-      setPendingLaunchRoundIndex(null);
-      setProcessingRoundIndex(null);
-      setSelectedAnswersByRound({});
-      setReportCard(null);
-      setIsCompleted(false);
-      
-      const jobRounds = job.interviewRounds?.length 
-        ? job.interviewRounds.map((r: string | { name?: string }) => typeof r === 'string' ? r : r.name || String(r))
-        : INTERVIEW_ROUNDS;
-      
-      const countCompleted = job.status === "interview_completed" ? jobRounds.length : 0;
-      setCompletedRoundsCount(countCompleted);
-
-      // Calculate starting index for carousel based on actual progress
-      let startIdx = 0;
-      if (job.status === "pending") {
-        startIdx = 1; // HR Screening
-      } else if (job.status === "selected") {
-        // Start at the first interview round (index 2 now that Invitation moved after rounds)
-        // If we want more precision, we'd need to wait for fetchRoundScores
-        startIdx = 2; 
-      } else if (job.status === "interview_completed") {
-        const totalSteps = 2 + jobRounds.length + 2; // Submitted + Screening + Rounds + Invitation + Decision
-        startIdx = totalSteps - 1; 
-      }
-      setActiveCarouselIndex(startIdx);
-      setCarouselDirection(0);
-    }
+  function handleSelectJob(job: ResumeCandidate) {
+    if (job.id === selectedJobId) return;
+    setPendingLaunchRoundIndex(null);
+    setSelectedAnswersByRound({});
+    setReportCard(null);
+    setIsCompleted(false);
+    setRoundScores([]);
+    setCompletedRoundsCount(0);
+    setIsLoadingRoundScores(true);
     setSelectedJobId(job.id);
-  };
+  }
 
-  const handleNextCarousel = () => {
-    if (activeCarouselIndex < journeySteps.length - 1) {
-      setCarouselDirection(1);
-      setActiveCarouselIndex((prev) => prev + 1);
-    }
-  };
-
-  const handlePrevCarousel = () => {
-    if (activeCarouselIndex > 0) {
-      setCarouselDirection(-1);
-      setActiveCarouselIndex((prev) => prev - 1);
-    }
-  };
-
-  // Fetch round scores when selected job changes
+  const selectedRoleId = actualJob?.id;
+  const selectedStatus = selectedJob?.status;
+  const roundCount = currentJobRounds.length;
   useEffect(() => {
-    if (!selectedJobId || !candidateId) {
-      setRoundScores([]);
-      return;
-    }
+    let active = true;
+    setIsLoadingRoundScores(true);
+    setScoreError(false);
+    Promise.all([...new Set([candidateId,selectedJobId || candidateId])].map(id=>getCandidateRoundScores(id))).then(groups=>{
+      const scores=[...new Map(groups.flat().filter(s=>s.jobId===selectedRoleId).map(s=>[s.roundIndex,s])).values()];
+      if (!active) return;
+      const relevant = scores.filter(s=>s.jobId===selectedRoleId && s.isCompleted);
+      setRoundScores(relevant);
+      const completed = relevant.reduce((max,s)=>Math.max(max,s.roundIndex+1),0);
+      setCompletedRoundsCount(selectedStatus==="interview_completed" ? roundCount : completed);
+    }).catch(()=>{
+      if(active){setRoundScores([]);setScoreError(true);}
+    }).finally(()=>{if(active)setIsLoadingRoundScores(false);});
+    return ()=>{active=false;};
+  }, [candidateId,selectedJobId,selectedRoleId,selectedStatus,roundCount,scoreAttempt]);
 
-    const fetchRoundScores = async () => {
-      setIsLoadingRoundScores(true);
-      try {
-        const scores = await getCandidateRoundScores(candidateId);
-        setRoundScores(scores);
-        
-         const currentJob = jobs.find(j => selectedJob && j.title.toLowerCase() === selectedJob.jobRole.toLowerCase());
-         if (currentJob) {
-            const jobScores = scores.filter(s => s.jobId === currentJob.id);
-            const maxCompletedRoundIndex = jobScores.length > 0 ? Math.max(...jobScores.map(s => s.roundIndex)) : -1;
-            if (maxCompletedRoundIndex >= 0) {
-              const nextRound = maxCompletedRoundIndex + 1;
-              setCompletedRoundsCount(nextRound);
-              
-              // Automatically jump carousel to the current active round (index 2 + roundIndex now that Invitation moved)
-              const activeStep = 2 + nextRound;
-              if (activeStep < (2 + (currentJob.interviewRounds?.length || INTERVIEW_ROUNDS.length) + 1)) {
-                setActiveCarouselIndex(activeStep);
-              } else {
-                setActiveCarouselIndex(2 + (currentJob.interviewRounds?.length || INTERVIEW_ROUNDS.length)); // TR Interview / Final Decision
-              }
-            }
-         }
-      } catch (error) {
-        console.error("Failed to fetch round scores:", error);
-      } finally {
-        setIsLoadingRoundScores(false);
-      }
-    };
-
-    void fetchRoundScores();
-  // Only refetch when the selected job id or candidate id change.
-  // jobs and selectedJob are intentionally omitted to avoid refetch storms
-  // caused by object identity changes elsewhere in the UI.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedJobId, candidateId]);
-
+  const inPortalRoom = Boolean(activePortalMeeting);
   useEffect(() => {
     let disposed = false;
-    const loadCandidateMeetings = async () => {
-      setIsMeetingsLoading(true);
+    let timer=0;
+    let fetching=false;
+    const watching=workspaceTab==="Interviews" && !inPortalRoom;
+    const refresh=()=>{ if(!document.hidden && watching) void loadCandidateMeetings(false); };
+    const loadCandidateMeetings = async (initial:boolean) => {
+      if(fetching || disposed) return;
+      window.clearTimeout(timer);
+      fetching=true;
+      if(initial) setIsMeetingsLoading(true);
+      let delay=15000;
       try {
-        const items = await fetchCandidateInterviews(candidateId);
+        const items = await fetchCandidateInterviews(interviewApplicationId);
         if (!disposed) {
           setCandidateMeetings(items);
+          setMeetingsError(false);
+          if(items.some(m=>m.zoomAccess==="waiting" || m.zoomAccess==="open")) delay=4000;
         }
       } catch {
         if (!disposed) {
           setCandidateMeetings([]);
+          setMeetingsError(true);
         }
       } finally {
+        fetching=false;
         if (!disposed) {
           setIsMeetingsLoading(false);
+          if(watching) timer=window.setTimeout(refresh,delay);
         }
       }
     };
-
-    void loadCandidateMeetings();
-
+    void loadCandidateMeetings(true);
+    document.addEventListener("visibilitychange",refresh);
     return () => {
-      disposed = true;
+      disposed=true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange",refresh);
     };
-  }, [candidateId]);
+  }, [interviewApplicationId,meetingsAttempt,workspaceTab,inPortalRoom]);
 
   const openCandidatePortalRoom = async (meeting: InterviewMeeting) => {
     try {
@@ -614,7 +518,7 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     setActivePortalMeeting(null);
     setPortalTalkingPoints([]);
     try {
-      const items = await fetchCandidateInterviews(candidateId);
+      const items = await fetchCandidateInterviews(interviewApplicationId);
       setCandidateMeetings(items);
     } catch {
       // Keep current view if refresh fails.
@@ -627,27 +531,31 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     }
 
     let disposed = false;
-    const intervalId = window.setInterval(async () => {
+    const intervalId = window.setTimeout(async () => {
       try {
-        const items = await fetchCandidateInterviews(candidateId);
+        const items = await fetchCandidateInterviews(interviewApplicationId);
         if (disposed) {
           return;
         }
         setCandidateMeetings(items);
         const latest = items.find((item) => item.id === activePortalMeeting.id);
-        if (latest) {
+        if (!latest || ["completed","cancelled"].includes(latest.meetingStatus ?? "")) {
+          setActivePortalMeeting(null);
+          if(document.fullscreenElement) void document.exitFullscreen().catch(()=>undefined);
+          toast.info("This interview room has closed.");
+        } else {
           setActivePortalMeeting(latest);
         }
       } catch {
-        // Keep current state if polling fails.
+        if (!disposed) {setMeetingsError(true);setActivePortalMeeting({...activePortalMeeting});}
       }
     }, 4000);
 
     return () => {
       disposed = true;
-      window.clearInterval(intervalId);
+      window.clearTimeout(intervalId);
     };
-  }, [activePortalMeeting, candidateId]);
+  }, [activePortalMeeting, interviewApplicationId]);
 
   const resetPreflightChecks = () => {
     setPreflightChecks({ camera: false, microphone: false, environment: false });
@@ -661,42 +569,6 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       microphone: "",
       environment: "",
     });
-  };
-
-  const enterInterview = async () => {
-    if (!selectedInterviewJob) {
-      return;
-    }
-    setSelectedJobId(selectedInterviewJob.id);
-    setProcessingRoundIndex(null);
-    
-    let startRound = 0;
-    try {
-      const scores = await getCandidateRoundScores(candidateId);
-      setRoundScores(scores);
-      const currentJob = jobs.find(j => j.title.toLowerCase() === selectedInterviewJob.jobRole.toLowerCase());
-      if (currentJob) {
-         const jobScores = scores.filter(s => s.jobId === currentJob.id);
-         const maxCompletedRoundIndex = jobScores.length > 0 ? Math.max(...jobScores.map(s => s.roundIndex)) : -1;
-         if (maxCompletedRoundIndex >= 0) {
-            startRound = maxCompletedRoundIndex + 1;
-            setCompletedRoundsCount(startRound);
-         }
-      }
-    } catch {
-      // Ignore errors when fetching round scores
-    }
-
-    setPendingLaunchRoundIndex(startRound);
-    resetPreflightChecks();
-    setIsPreflightOpen(true);
-  };
-
-  const onSelectedPopupOpenChange = (open: boolean) => {
-    if (open || !selectedInterviewJob) {
-      return;
-    }
-    setSelectedJobId(selectedInterviewJob.id);
   };
 
   const startRoundAssessment = (roundIndex: number) => {
@@ -730,68 +602,52 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       return;
     }
 
-    setIsGeneratingQuestions(true);
-    setIsConnecting(true);
-    questionsReadyRef.current = false;
-
-    // Start timer and AI generation in parallel
-    setIsConnecting(false);
+    const index = pendingLaunchRoundIndex ?? completedRoundsCount;
+    setIsLoadingRound(true);
     setIsPreflightOpen(false);
-    setTimerInitial(60);
-    setWaitingTimeLeft(60);
-    setIsWaitingToStart(true);
-
-    // Start AI question generation
     try {
-      const questionsByRound: Record<number, InterviewQuestion[]> = {};
-      for (let i = 0; i < currentJobRounds.length; i++) {
-        const data = await generateInterviewQuestions(actualJob.id, currentJobRounds[i]);
-        if (data && Array.isArray(data.questions)) {
-          questionsByRound[i] = data.questions as InterviewQuestion[];
-        } else {
-          questionsByRound[i] = [];
-        }
+      const prepared = await loadRoundQuestions(actualJob.id, currentJobRounds[index], selectedJob.id);
+      if (!prepared.questions?.length || (currentJobRounds[index].toLowerCase().includes("coding") && !prepared.codingTicket)) {
+        throw new Error("Missing assessment questions");
       }
-      setDynamicQuestionsByRound(questionsByRound);
-      setIsGeneratingQuestions(false);
-      questionsReadyRef.current = true;
-      // If timer is at 0, start the exam immediately
-      if (waitingTimeLeft === 0 && isWaitingToStart) {
-        setIsWaitingToStart(false);
-        setTimeout(() => {
-          startExamPortal();
-        }, 500);
-      }
-    } catch (error) {
-      // Log error for debugging and show user-friendly message
-      console.error("Failed to generate AI questions:", error);
-      toast.error("Failed to generate AI questions. Please try again.");
-      setIsGeneratingQuestions(false);
-      setIsConnecting(false);
+      codingTicket.current = prepared.codingTicket ?? "";
+      setRoundDeadline(Date.now() + prepared.remainingSeconds * 1000);
+      codingDrafts.current = {};
+      setDynamicQuestionsByRound(previous => ({...previous, [index]: prepared.questions as InterviewQuestion[]}));
+      setIsReadyToStart(true);
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : undefined;
+      toast.error(typeof detail === "string" ? detail : "Could not load this round. Please try again.");
+      setIsPreflightOpen(true);
+    } finally {
+      setIsLoadingRound(false);
     }
   };
 
-  // Called after waiting window finishes
-  const startExamPortal = () => {
-    // Only call requestFullscreen directly in user gesture handler
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen()
-        .then(() => {
-          setHasEnteredFullscreen(true);
-          proceedToExam();
-        })
-        .catch(() => {
-          toast.error("Fullscreen permission is required to start the exam.");
-        });
-      return;
-    }
-    proceedToExam();
+  // Called directly from the Start Exam button so browser permissions stay user-initiated.
+  const startExamPortal = async () => {
+    if (isConnecting) return;
+    setIsConnecting(true);
+    try {
+      const { stream, audioContext } = await openTestDevices();
+      setProctorStream(stream);
+      setProctorAudioContext(audioContext);
+      setHasEnteredFullscreen(true);
+      setIsReadyToStart(false);
+      proceedToExam();
+    } catch (error) {
+      setHasEnteredFullscreen(false);
+      setProctorStream(null);
+      setProctorAudioContext(null);
+      toast.error(error instanceof Error ? error.message : "Camera, microphone, or fullscreen setup failed.");
+    } finally {setIsConnecting(false);}
   };
 
   // Helper to proceed to exam after fullscreen
   const proceedToExam = () => {
     const targetRound = pendingLaunchRoundIndex ?? completedRoundsCount;
     autoSubmittedRef.current = false;
+    setExamChecksReady(false);
     setIsExamWarningOpen(false);
     setIsInInterview(true);
     setCurrentRound(targetRound);
@@ -801,44 +657,7 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     }));
     setReportCard(null);
     setIsCompleted(false);
-    toast.success("Exam started in fullscreen mode.");
   };
-
-  // Waiting window countdown effect
-  useEffect(() => {
-    if (!isWaitingToStart) {
-      if (waitingTimerRef.current) {
-        clearInterval(waitingTimerRef.current);
-        waitingTimerRef.current = null;
-      }
-      return;
-    }
-    waitingTimerRef.current = setInterval(() => {
-      setWaitingTimeLeft((prev) => {
-        if (prev <= 1) {
-          // Timer hit 0
-          if (questionsReadyRef.current) {
-            clearInterval(waitingTimerRef.current!);
-            waitingTimerRef.current = null;
-            setIsWaitingToStart(false);
-            setIsReadyToStart(true); // Show Start Exam button
-            return 0;
-          } else {
-            // Not ready: reset timer to 30s for subsequent rounds
-            setTimerInitial(30);
-            return 30;
-          }
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      if (waitingTimerRef.current) {
-        clearInterval(waitingTimerRef.current);
-        waitingTimerRef.current = null;
-      }
-    };
-  }, [isWaitingToStart]);
 
   const setPreflightCheckResult = (
     key: PreflightCheckKey,
@@ -860,6 +679,15 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     }));
   };
 
+  const pendingChecks = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const checks = pendingChecks.current;
+    return () => {
+      checks.forEach(check => check.abort());
+      checks.clear();
+    };
+  }, [isPreflightOpen]);
+
   const runPreflightCheck = async (key: PreflightCheckKey) => {
     setPreflightStatus((prev) => ({
       ...prev,
@@ -867,11 +695,18 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     }));
     setPreflightMessages((prev) => ({
       ...prev,
-      [key]: "Checking...",
+      [key]: key === "microphone" ? "Speak now to test your microphone…" : "Checking…",
     }));
 
     if (key === "environment") {
-      const confirmed = window.confirm("Confirm that you are in a quiet environment with no distractions.");
+      const confirmed = await confirm({
+        title: "Environment check",
+        description:
+          "Confirm that you are in a quiet environment with no distractions.",
+        confirmLabel: "Yes, I’m ready",
+        cancelLabel: "Not yet",
+        tone: "primary",
+      });
       if (confirmed) {
         setPreflightCheckResult("environment", true, "Environment confirmed.", "passed");
       } else {
@@ -885,58 +720,26 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       return;
     }
 
-    const constraints = key === "camera" ? { video: true, audio: false } : { video: false, audio: true };
-
+    const controller = new AbortController();
+    pendingChecks.current.add(controller);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      const tracks = key === "camera" ? stream.getVideoTracks() : stream.getAudioTracks();
-      const isTrackAvailable = tracks.length > 0 && tracks.some((track) => track.readyState === "live");
-
-      stream.getTracks().forEach((track) => track.stop());
-
-      if (!isTrackAvailable) {
-        setPreflightCheckResult(
-          key,
-          false,
-          key === "camera" ? "No active camera stream detected." : "No active microphone stream detected.",
-          "failed",
-        );
-        return;
+      await checkDevice(key, controller.signal);
+      if (!controller.signal.aborted) {
+        setPreflightCheckResult(key, true, key === "camera" ? "Camera check passed. Live video received." : "Microphone check passed. Sound detected.", "passed");
       }
-
-      setPreflightCheckResult(
-        key,
-        true,
-        key === "camera" ? "Camera check passed." : "Microphone check passed.",
-        "passed",
-      );
     } catch (error) {
-      const errorName = error instanceof DOMException ? error.name : "UnknownError";
-      let failureMessage = "Permission denied or device unavailable.";
-
-      if (errorName === "NotFoundError") {
-        failureMessage = key === "camera" ? "No camera device found." : "No microphone device found.";
-      } else if (errorName === "NotReadableError") {
-        failureMessage = key === "camera"
-          ? "Camera is currently in use by another application."
-          : "Microphone is currently in use by another application.";
-      }
-
-      setPreflightCheckResult(key, false, failureMessage, "failed");
+      if (controller.signal.aborted) return;
+      const device = key === "camera" ? "camera" : "microphone";
+      const name = error instanceof DOMException ? error.name : "";
+      let message = error instanceof Error ? error.message : "Device unavailable.";
+      if (name === "NotAllowedError") message = `Allow access to your ${device} in browser settings and retry.`;
+      if (name === "NotFoundError") message = `No ${device} found. Connect one and retry.`;
+      if (name === "NotReadableError") message = `Close other apps using your ${device} and retry.`;
+      setPreflightCheckResult(key, false, message, "failed");
+    } finally {
+      controller.abort();
+      pendingChecks.current.delete(controller);
     }
-  };
-
-  const getSelectionHint = () => {
-    if (!selectedJob) {
-      return "Choose a job from the left panel to continue.";
-    }
-    if (selectedJob.status === "selected") {
-      return `Ready for interview: ${INTERVIEW_ROUNDS.length} rounds unlocked.`;
-    }
-    if (selectedJob.status === "interview_completed") {
-      return "Interview completed. You can view your report card from the completion panel.";
-    }
-    return "Application under review. HR will unlock interview access once shortlisted.";
   };
 
   const handleSelectAnswer = (questionIndex: number, optionIndex: number) => {
@@ -950,200 +753,50 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     });
   };
 
-  const completeInterview = (forcedReason?: "fullscreen-exit" | "tab-switch" | "proctor-violation") => {
-    const roundScores = currentJobRounds.map((roundName, roundIndex) => {
-      const questions = dynamicQuestionsByRound[roundIndex] ?? [];
-      const selectedAnswers = selectedAnswersByRound[roundIndex] ?? [];
-
-      const correct = questions.reduce((count, question, questionIndex) => {
-        return selectedAnswers[questionIndex] === question.correctOptionIndex ? count + 1 : count;
-      }, 0);
-
-      return {
-        roundName,
-        correct,
-        total: questions.length,
-      };
-    });
-
-    const totalQuestions = roundScores.reduce((sum, round) => sum + round.total, 0);
-    const totalCorrect = roundScores.reduce((sum, round) => sum + round.correct, 0);
-    const percentage = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
-
-    const candidateName = selectedJob?.candidateName ?? selectedInterviewJob?.candidateName ?? "Candidate";
-    const jobRole = selectedJob?.jobRole ?? selectedInterviewJob?.jobRole ?? "Not specified";
-
-
-    const reportCardData = {
-      candidateName,
-      jobRole,
-      completedAt: new Date().toISOString(),
-      totalCorrect,
-      totalQuestions,
-      percentage,
-      roundScores,
-    };
-    setReportCard(reportCardData);
-
-    if (selectedJobId) {
-      setResumes((prev) => {
-        const updated = prev.map((item) => {
-          if (item.id === selectedJobId) {
-            return {
-              ...item,
-              status: "interview_completed" as const,
-              results: reportCardData,
-            };
-          }
-          return item;
-        });
-        // Persist to backend
-        void saveCandidates(updated as ResumeCandidate[]).catch(() => {
-          toast.error("Failed to save candidate results to backend.");
-        });
-        return updated;
-      });
-    }
-
-    setIsInInterview(false);
-    setIsCompleted(true);
-    if (forcedReason === "fullscreen-exit") {
-      toast.error(`Exam auto-submitted: fullscreen was exited. Final score: ${percentage}%`);
-    } else if (forcedReason === "tab-switch") {
-      toast.error(`Exam auto-submitted: tab switching was detected. Final score: ${percentage}%`);
-    } else {
-      toast.success(`Interview completed. Final score: ${percentage}%`);
-    }
-  };
-
-  useEffect(() => {
-    completeInterviewRef.current = completeInterview;
-  });
-
-  const autoSubmitCurrentRound = (reason: "fullscreen-exit" | "tab-switch" | "proctor-violation") => {
-    // Save the round score to backend before auto-submitting
-    void calculateAndSaveRoundScore(currentRound);
-    
-    if (currentRound < currentJobRounds.length - 1) {
-      setIsInInterview(false);
-      setProcessingRoundIndex(currentRound);
-      toast.error(
-        reason === "fullscreen-exit"
-          ? "Current round auto-submitted: fullscreen was exited."
-          : reason === "proctor-violation"
-            ? "Current round auto-submitted: multiple people detected in frame."
-            : "Current round auto-submitted: tab switching was detected.",
-      );
-      setTimeout(() => {
-        setProcessingRoundIndex(null);
-        setCompletedRoundsCount((prev) => Math.max(prev, currentRound + 1));
-        toast.info(`${INTERVIEW_ROUNDS[currentRound]} auto-submitted. ${INTERVIEW_ROUNDS[currentRound + 1]} unlocked.`);
-      }, 900);
+  const submitCurrentRound = async (forced = false) => {
+    if (submissionLock.current || !actualJob || !selectedJob) return;
+    const coding = Boolean(codingTicket.current);
+    const answers = selectedAnswersByRound[currentRound] ?? [];
+    if (!forced && !coding && currentRoundQuestions.some((_, i) => answers[i] === undefined)) {
+      toast.error("Please answer each question before submitting.");
       return;
     }
-
-    setIsInInterview(false);
-    setProcessingRoundIndex(currentRound);
-    toast.error(
-      reason === "fullscreen-exit"
-        ? "Final round auto-submitted: fullscreen was exited."
-        : reason === "proctor-violation"
-          ? "Final round auto-submitted: multiple people detected in frame."
-          : "Final round auto-submitted: tab switching was detected.",
-    );
-    setTimeout(() => {
-      setProcessingRoundIndex(null);
-      setCompletedRoundsCount(INTERVIEW_ROUNDS.length);
-      completeInterview();
-    }, 1100);
-  };
-  useEffect(() => {
-    autoSubmitRoundRef.current = autoSubmitCurrentRound;
-  });
-
-  // Helper to calculate and save round score
-  const calculateAndSaveRoundScore = async (roundIndex: number, manualCorrect?: number) => {
-    if (!selectedJobId || !actualJob) return;
-    // If this round has already been submitted successfully, skip
-    if (roundSubmissionCompletedRef.current.has(roundIndex)) return;
-    // If a submission is already in-flight for this round, skip
-    if (roundSubmissionInFlightRef.current.has(roundIndex)) return;
-    // Mark as in-flight
-    roundSubmissionInFlightRef.current.add(roundIndex);
-    
-    const questions = dynamicQuestionsByRound[roundIndex] ?? [];
-    const selectedAnswers = selectedAnswersByRound[roundIndex] ?? [];
-    
-    const correct = manualCorrect !== undefined ? manualCorrect : questions.reduce((count, question, questionIndex) => {
-      return selectedAnswers[questionIndex] === question.correctOptionIndex ? count + 1 : count;
-    }, 0);
-    
-    const total = questions.length;
-    const percentage = total > 0 ? Math.round((correct / total) * 100) : 0;
-    const roundName = currentJobRounds[roundIndex] || `Round ${roundIndex + 1}`;
-    
+    submissionLock.current = true;
+    setSubmitting(true);
     try {
-      await submitRoundScore({
-        candidateId: candidateId!,
-        jobId: actualJob.id,
-        roundName,
-        roundIndex,
-        correctAnswers: correct,
-        totalQuestions: total,
-        percentage,
-      });
-      // mark completed to avoid duplicate submissions
-      roundSubmissionCompletedRef.current.add(roundIndex);
-    } catch (err) {
-      console.error("Failed to submit round score:", err);
-      toast.error("Failed to submit round score. Please try again.");
-    } finally {
-      // clear in-flight marker regardless of success so retries are possible on failure
-      roundSubmissionInFlightRef.current.delete(roundIndex);
-    }
-  };
-
-  const submitCurrentRound = (manualScore?: number) => {
-    const selectedAnswers = selectedAnswersByRound[currentRound] ?? [];
-    
-    // Skip unanswered check for manual scores (coding rounds)
-    if (manualScore === undefined) {
-      const unansweredExists = currentRoundQuestions.some((_, questionIndex) => selectedAnswers[questionIndex] === undefined);
-
-      if (unansweredExists) {
-        toast.error("Please answer all questions in this round before continuing.");
-        return;
-      }
-    }
-
-    // Save the round score to backend
-    const scoreToSubmit = typeof manualScore === 'number' ? manualScore : undefined;
-    void calculateAndSaveRoundScore(currentRound, scoreToSubmit);
-
-    if (currentRound < INTERVIEW_ROUNDS.length - 1) {
+      const saved = await submitRoundScore({candidateId:selectedJob.id,jobId:actualJob.id,roundName:currentJobRounds[currentRound],
+        roundIndex:currentRound, answers:coding ? undefined : answers,
+        ...(coding?{codingTicket:codingTicket.current,solutions:codingDrafts.current}:{})});
+      const scores = [...roundScores.filter(r=>r.roundIndex!==currentRound),saved].sort((a,b)=>a.roundIndex-b.roundIndex);
+      setRoundScores(scores);
+      setCompletedRoundsCount(currentRound+1);
       setIsInInterview(false);
-      setProcessingRoundIndex(currentRound);
-      toast.info("Round submitted. AI is evaluating your responses...");
-      setTimeout(() => {
-        setProcessingRoundIndex(null);
-        setCompletedRoundsCount((prev) => Math.max(prev, currentRound + 1));
-        toast.success(`${INTERVIEW_ROUNDS[currentRound]} completed. ${INTERVIEW_ROUNDS[currentRound + 1]} unlocked.`);
-      }, 1200);
-      return;
+      setProctorStream(null);
+      setProctorAudioContext(null);
+      autoSubmittedRef.current = true;
+      if (document.fullscreenElement) void document.exitFullscreen().catch(()=>undefined);
+      if (currentRound+1 >= currentJobRounds.length) {
+        const rows=scores.map(r=>({roundName:r.roundName,correct:r.correctAnswers,total:r.totalQuestions}));
+        const totalCorrect=rows.reduce((sum,r)=>sum+r.correct,0);
+        const totalQuestions=rows.reduce((sum,r)=>sum+r.total,0);
+        const report={candidateName:selectedJob.candidateName,jobRole:selectedJob.jobRole,completedAt:saved.completedAt,
+          totalCorrect,totalQuestions,percentage:Math.round(100*totalCorrect/Math.max(1,totalQuestions)),roundScores:rows};
+        setReportCard(report);
+        setIsCompleted(true);
+        setResumes(prev=>prev.map(item=>item.id===selectedJob.id?{...item,results:report}:item));
+      } else setWorkspaceTab("Assessments");
+      toast.success("Round submitted. Your score has been saved.");
+    } catch {
+      toast.error("Your score could not be saved. Your answers are still here. Please retry submission.");
+    } finally {
+      submissionLock.current=false;
+      setSubmitting(false);
     }
-
-    setIsInInterview(false);
-    setProcessingRoundIndex(currentRound);
-    toast.info("Final round submitted. AI is evaluating final performance...");
-    setTimeout(() => {
-      setProcessingRoundIndex(null);
-      setCompletedRoundsCount(INTERVIEW_ROUNDS.length);
-      completeInterview();
-    }, 1400);
   };
+  useEffect(() => { autoSubmitRoundRef.current = () => { void submitCurrentRound(true); }; });
 
   useEffect(() => {
-    if (!isInInterview) {
+    if (!isInInterview || !examChecksReady) {
       return;
     }
 
@@ -1181,7 +834,7 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
       document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("contextmenu", onContextMenu);
     };
-  }, [isInInterview, hasEnteredFullscreen]);
+  }, [isInInterview, hasEnteredFullscreen, examChecksReady]);
 
   const backToDashboard = () => {
     setIsInInterview(false);
@@ -1191,7 +844,8 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
     setCurrentRound(0);
     setSelectedAnswersByRound({});
     setReportCard(null);
-    setSelectedJobId(null);
+    setWorkspaceTab("Applications");
+    retryScores(n=>n+1);
     if (document.fullscreenElement) {
       void document.exitFullscreen();
     }
@@ -1240,55 +894,47 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
   const handleProctorAutoSubmit = useCallback(() => {
     autoSubmitRoundRef.current("proctor-violation");
   }, []);
-
-  const carouselVariants = {
-    enter: (direction: number) => ({
-      x: direction > 0 ? 300 : -300,
-      opacity: 0
-    }),
-    center: {
-      zIndex: 1,
-      x: 0,
-      opacity: 1
-    },
-    exit: (direction: number) => ({
-      zIndex: 0,
-      x: direction < 0 ? 300 : -300,
-      opacity: 0
-    })
-  };
+  const handleProctorSetupStatus = useCallback((state: "ready" | "error", message?: string) => {
+    if (state === "ready" && document.fullscreenElement && !document.hidden) {
+      setExamChecksReady(true);
+      return;
+    }
+    if (state === "ready") message = "Stay in fullscreen during setup. Please start again.";
+    setExamChecksReady(false);
+    toast.error(message || "Camera, microphone, or video checks stopped. Please restart the exam.");
+    setIsInInterview(false);
+    setHasEnteredFullscreen(false);
+    setProctorStream(null);
+    setProctorAudioContext(null);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+  }, []);
 
   return (
+    <>
+    {confirmDialog}
     <motion.div
       key="candidate-dashboard"
-      className="relative min-h-screen overflow-hidden bg-slate-50 px-4 py-6 sm:px-6 lg:px-10"
-      initial={{ opacity: 0, y: 10 }}
+      className={isInInterview || isCompleted ? "portal-canvas relative min-h-screen px-4 py-6 sm:px-6 lg:px-10" : "cw-shell"}
+      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.35 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.2 }}
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(16,185,129,0.08),transparent_30%),radial-gradient(circle_at_92%_8%,rgba(59,130,246,0.10),transparent_30%)]" />
-      <div className="relative">
+      <div className={isInInterview || isCompleted ? "relative mx-auto max-w-screen-2xl" : undefined}>
         {/* Waiting window before exam starts */}
-        {(isWaitingToStart || isReadyToStart) && (
+        {(isLoadingRound || isReadyToStart) && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
             <div className="rounded-2xl bg-white px-8 py-10 shadow-xl flex flex-col items-center">
               <Clock3 className="mb-4 size-12 text-indigo-600 animate-pulse" />
               <h2 className="text-2xl font-bold mb-2 text-slate-900">Your test will start soon</h2>
-              {isWaitingToStart && <>
-                <p className="mb-4 text-lg text-slate-700">Please get ready. The test will begin in:</p>
-                <div className="text-5xl font-mono font-bold text-indigo-700 mb-6">{waitingTimeLeft}s</div>
-                <p className="text-sm text-slate-500">Do not refresh or close this window.</p>
-                {/* AI question generation loader removed */}
-              </>}
+              {isLoadingRound && <p role="status">Loading your saved assessment…</p>}
               {isReadyToStart && (
                 <>
                   <p className="mb-4 text-lg text-slate-700">Click below to start your exam in fullscreen mode.</p>
                   <button
-                    onClick={() => {
-                      setIsReadyToStart(false);
-                      startExamPortal();
-                    }}
+                    disabled={isConnecting} onClick={startExamPortal}
                     className="mt-4 px-6 py-3 bg-indigo-600 text-white rounded-lg text-lg font-semibold shadow hover:bg-indigo-700 transition"
                   >
                     Start Exam
@@ -1299,322 +945,46 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
           </div>
         )}
         {isInInterview ? (
-          <>
-            <ExamPortal
-              jobId={actualJob?.id ?? selectedJobId!}
-              candidateId={candidateId!}
-              currentRound={currentRound}
-              questions={currentRoundQuestions}
-              selectedAnswers={selectedAnswersByRound[currentRound] ?? []}
-              onSelectAnswer={handleSelectAnswer}
-              onSubmitRound={submitCurrentRound}
-              onCodingComplete={(results: { score: number }) => {
-                const mockCorrect = results.score > 70 ? currentRoundQuestions.length : Math.floor(results.score / 100 * currentRoundQuestions.length);
-                submitCurrentRound(mockCorrect); 
-              }}
-              candidateName={selectedJob?.candidateName ?? selectedInterviewJob?.candidateName ?? "Candidate"}
-              jobRole={selectedJob?.jobRole ?? selectedInterviewJob?.jobRole ?? "Role"}
-              currentJobRounds={currentJobRounds}
-            />
-            <ProctoringOverlay 
-              onWarningTriggered={handleWarningTriggered}
-              onAutoSubmit={handleProctorAutoSubmit}
-            />
-          </>
+          <div className="fixed inset-0 z-[100] flex flex-col bg-slate-50">
+            <div className="flex items-center justify-between gap-2 border-b bg-white px-4 py-1.5">
+              <strong className="text-sm text-slate-800">HireFlow</strong>
+              <Suspense fallback={null}><ProctoringOverlay
+                stream={proctorStream}
+                audioContext={proctorAudioContext}
+                onWarningTriggered={handleWarningTriggered}
+                onAutoSubmit={handleProctorAutoSubmit}
+                onSetupStatus={handleProctorSetupStatus}
+                detectNoise
+              /></Suspense>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto">
+              {!examChecksReady ? <div className="cw-panel m-4" role="status"><h2>Starting your assessment</h2><p>Checking the live camera and microphone…</p></div> : <ExamPortal
+                currentRound={currentRound}
+                questions={currentRoundQuestions}
+                selectedAnswers={selectedAnswersByRound[currentRound] ?? []}
+                onSelectAnswer={handleSelectAnswer}
+                deadline={roundDeadline} submitting={submitting} onSubmitRound={()=>void submitCurrentRound()} onTimeout={()=>void submitCurrentRound(true)}
+                onCodingDraft={drafts=>{codingDrafts.current=drafts;}}
+                candidateName={selectedJob?.candidateName ?? selectedInterviewJob?.candidateName ?? "Candidate"}
+                jobRole={selectedJob?.jobRole ?? selectedInterviewJob?.jobRole ?? "Role"}
+                currentJobRounds={currentJobRounds}
+              />}
+            </div>
+          </div>
         ) : (
           <>
-      <TopBar roleLabel="Candidate Workspace" onLogout={onLogout} />
-
-
-
       {!isCompleted ? (
-        <>
-        <Card className="mt-5 border-cyan-200/70 bg-white/95 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-slate-900">
-              <Video className="size-5 text-cyan-600" /> TR Interview Portal
-            </CardTitle>
-            <CardDescription>
-              Join your Technical Round interview directly from the candidate portal.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isMeetingsLoading ? (
-              <p className="text-sm text-slate-500">Loading interview schedule...</p>
-            ) : selectedTrMeeting ? (
-              <div className="flex flex-col gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{selectedTrMeeting.title}</p>
-                  <p className="text-xs text-slate-600">
-                    Scheduled: {new Date(selectedTrMeeting.startAt).toLocaleString()} ({selectedTrMeeting.timezone})
-                  </p>
-                </div>
-                <Button
-                  className="bg-slate-900 text-white hover:bg-slate-800"
-                  onClick={() => void openCandidatePortalRoom(selectedTrMeeting)}
-                >
-                  Enter TR Interview Room
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-slate-600">No TR interview has been scheduled yet. HR will notify you once ready.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card className="order-1 border-slate-200 bg-white shadow-sm lg:sticky lg:top-6 lg:self-start">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-slate-900">
-                <Briefcase className="size-5 text-emerald-600" /> Applied Jobs
-              </CardTitle>
-              <CardDescription>Select the job for which you booked an interview slot.</CardDescription>
-            </CardHeader>
-            <CardContent className="candidate-scroll max-h-[560px] space-y-3 overflow-auto pr-1">
-              {appliedJobs.map((job) => (
-                <motion.button
-                  key={job.id}
-                  onClick={() => handleSelectJob(job)}
-                  whileTap={{ scale: 0.995 }}
-                  className={`w-full overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:shadow-md ${
-                    selectedJobId === job.id
-                      ? "border-indigo-400 bg-indigo-50/50 shadow-[0_8px_30px_rgb(0,0,0,0.04)] ring-1 ring-indigo-400"
-                      : "border-slate-200/80 bg-white/80 hover:-translate-y-0.5"
-                  }`}
-                >
-                  <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="font-semibold capitalize text-slate-900">{job.jobRole.toLowerCase()}</p>
-                      <p className="text-xs text-slate-600">Application ID: {job.id.toUpperCase()}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                      {job.status === "selected" ? (
-                        <Badge className="border border-emerald-200 bg-emerald-50 text-emerald-700">Interview Selected</Badge>
-                      ) : job.status === "interview_completed" ? (
-                        <Badge className="border border-sky-200 bg-sky-50 text-sky-700">Completed</Badge>
-                      ) : (
-                        <Badge className="border border-slate-200 bg-slate-100 text-slate-700">Under Review</Badge>
-                      )}
-                    </div>
-                  </div>
-                </motion.button>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="order-2 rounded-3xl border-slate-200/80 bg-white/95 shadow-xl shadow-slate-200/40 backdrop-blur-xl lg:col-span-2">
-            <CardHeader className="border-b border-slate-100 pb-5">
-              <CardTitle className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                <Code2 className="size-6 text-indigo-600" /> Interview Center
-              </CardTitle>
-              <CardDescription className="text-base">Proceed through all rounds when selected.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {!isInInterview ? (
-                <div className="space-y-4">
-                  <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600/80">Selection Overview</p>
-                      {selectedJob && <p className="text-[10px] font-medium text-slate-400">APP ID: {selectedJob.id.toUpperCase()}</p>}
-                    </div>
-                    <p className="mt-2 text-lg font-bold capitalize text-slate-800">
-                    {selectedJob ? selectedJob.jobRole.toLowerCase() : "No active application selected"}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">{getSelectionHint()}</p>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    {selectedJob ? (
-                      <motion.div
-                        key={selectedJob.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.2 }}
-                        className="space-y-4"
-                      >
-
-                        <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
-                          <div className="mb-4 flex items-center justify-between">
-                            <div>
-                              <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600/80">Interview Journey</p>
-                              <p className="text-xs text-slate-400">Step {activeCarouselIndex + 1} of {journeySteps.length}</p>
-                            </div>
-                            <div className="flex gap-1">
-                              {journeySteps.map((_, i) => (
-                                <div 
-                                  key={i} 
-                                  className={`h-1 w-4 rounded-full transition-all duration-300 ${
-                                    i === activeCarouselIndex ? "bg-indigo-600 w-6" : "bg-slate-200"
-                                  }`} 
-                                />
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="relative min-h-[160px] overflow-hidden">
-                            <AnimatePresence initial={false} custom={carouselDirection} mode="wait">
-                              <motion.div
-                                key={activeCarouselIndex}
-                                custom={carouselDirection}
-                                variants={carouselVariants}
-                                initial="enter"
-                                animate="center"
-                                exit="exit"
-                                transition={{
-                                  x: { type: "spring", stiffness: 300, damping: 30 },
-                                  opacity: { duration: 0.2 }
-                                }}
-                                className="w-full"
-                              >
-                                {(() => {
-                                  const index = activeCarouselIndex;
-                                  const step = journeySteps[index];
-                                  let state: "completed" | "active" | "locked" | "processing" = "locked";
-
-                                  if (selectedJob.status === "pending") {
-                                    if (index === 0) state = "completed";
-                                    else if (index === 1) state = "active";
-                                  } else if (selectedJob.status === "selected" || selectedJob.status === "interview_completed") {
-                                    if (index <= 1) state = "completed";
-                                  }
-
-                                  const roundIndex = index - 2;
-                                  const isRoundStep = roundIndex >= 0 && roundIndex < currentJobRounds.length;
-
-                                  if (isRoundStep) {
-                                    if (selectedJob.status === "interview_completed") {
-                                      state = "completed";
-                                    } else if (processingRoundIndex === roundIndex) {
-                                      state = "processing";
-                                    } else if (roundIndex < completedRoundsCount) {
-                                      state = "completed";
-                                    } else if (roundIndex === completedRoundsCount && selectedJob.status === "selected") {
-                                      state = "active";
-                                    } else {
-                                      state = "locked";
-                                    }
-                                  }
-
-                                  if (step === "Interview Invitation") {
-                                    const trRoundIndex = currentJobRounds.length + 2;
-                                    if (index === trRoundIndex) {
-                                      if (selectedJob.status === "interview_completed") {
-                                        state = "completed";
-                                      } else if (completedRoundsCount >= currentJobRounds.length && selectedJob.status === "selected") {
-                                        state = "active";
-                                      }
-                                    }
-                                  }
-
-                                  if (step === "Final Decision") {
-                                    state = selectedJob.status === "interview_completed" ? "completed" : "locked";
-                                  }
-
-                                  const isComplete = state === "completed";
-                                  const isCurrent = state === "active";
-                                  const isProcessing = state === "processing";
-                                  const isLocked = state === "locked";
-
-                                  return (
-                                    <div className={`rounded-xl p-4 transition-all ${
-                                      isLocked ? "bg-slate-50/50 opacity-60" : "bg-white"
-                                    }`}>
-                                      <div className="flex items-center gap-4">
-                                        <div className={`flex size-12 items-center justify-center rounded-2xl text-lg font-bold shadow-sm ${
-                                          isComplete ? "bg-emerald-100 text-emerald-700" :
-                                          isProcessing ? "bg-amber-100 text-amber-700" :
-                                          isCurrent ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-400"
-                                        }`}>
-                                          {isProcessing ? <Loader2 className="size-6 animate-spin" /> : 
-                                           isComplete ? <CheckCircle2 className="size-6" /> : index + 1}
-                                        </div>
-                                        <div>
-                                          <h4 className={`text-lg font-bold ${isCurrent ? "text-slate-900" : "text-slate-700"}`}>
-                                            {step}
-                                          </h4>
-                                          <p className="text-sm text-slate-500">
-                                            {isComplete ? "Successfully Completed" :
-                                             isCurrent ? "Action Required" :
-                                             isProcessing ? "AI Evaluation in Progress" : "Round Locked"}
-                                          </p>
-                                        </div>
-                                        {isLocked && <div className="ml-auto flex size-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><AlertTriangle className="size-5" /></div>}
-                                      </div>
-
-                                      {isRoundStep && isCurrent ? (
-                                        <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/30 p-4">
-                                          <p className="text-sm text-slate-700 leading-relaxed">{roundDetails[roundIndex]}</p>
-                                          <Button
-                                            className="mt-4 w-full bg-slate-900 py-6 text-base font-semibold text-white shadow-lg hover:bg-slate-800 transition-all hover:scale-[1.02] active:scale-[0.98]"
-                                            onClick={() => startRoundAssessment(roundIndex)}
-                                          >
-                                            Start Assessment
-                                          </Button>
-                                        </div>
-                                      ) : null}
-
-                                      {isRoundStep && isComplete ? (
-                                        <div className="mt-4">
-                                          {(() => {
-                                            const score = roundScores.find(s => s.roundIndex === roundIndex);
-                                            if (score) {
-                                              return (
-                                                <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3">
-                                                  <div className="flex items-center justify-between mb-2">
-                                                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Performance Metrics</span>
-                                                    <span className="text-sm font-bold text-emerald-800">{score.percentage}%</span>
-                                                  </div>
-                                                  <div className="h-2 w-full rounded-full bg-emerald-200/50">
-                                                    <div className="h-full rounded-full bg-emerald-500 transition-all duration-1000" style={{ width: `${score.percentage}%` }} />
-                                                  </div>
-                                                  <p className="mt-2 text-xs font-medium text-emerald-700">
-                                                    Score: {score.correctAnswers} out of {score.totalQuestions} questions correct.
-                                                  </p>
-                                                </div>
-                                              );
-                                            }
-                                            return null;
-                                          })()}
-                                        </div>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })()}
-                              </motion.div>
-                            </AnimatePresence>
-                          </div>
-
-                          <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-                            <Button
-                              variant="ghost"
-                              onClick={handlePrevCarousel}
-                              disabled={activeCarouselIndex === 0}
-                              className="text-slate-500 hover:bg-slate-100"
-                            >
-                              <Briefcase className="mr-2 size-4 rotate-180" /> Previous
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              onClick={handleNextCarousel}
-                              disabled={activeCarouselIndex === journeySteps.length - 1}
-                              className="text-indigo-600 hover:bg-indigo-50"
-                            >
-                              Next <Briefcase className="ml-2 size-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
-        </>
+        <CandidateWorkspace applications={appliedJobs} selected={selectedJob} role={actualJob} tab={workspaceTab}
+          onSelect={handleSelectJob} onTab={setWorkspaceTab} onLogout={onLogout}
+          rounds={currentJobRounds} scores={roundScores} completed={completedRoundsCount} processing={processingRoundIndex}
+          loading={isLoadingRoundScores} scoreError={scoreError} onRetry={()=>retryScores(n=>n+1)} onStart={startRoundAssessment}
+          screening={selectedJob && <Suspense fallback={<p className="cw-panel" role="status">Loading screening tests…</p>}><CandidateScreening key={selectedJob.id} candidateId={selectedJob.id} jobTitle={selectedJob.jobRole}/></Suspense>}
+          interviews={<CandidateInterviews key={interviewApplicationId} candidateId={interviewApplicationId} meetings={candidateMeetings.filter(m=>m.candidateId===interviewApplicationId)}
+            error={meetingsError} onRetry={()=>retryMeetings(n=>n+1)} loading={isMeetingsLoading} onEnter={openCandidatePortalRoom}/>}
+        />
       ) : (
-        <CompletionPage reportCard={reportCard} onDownloadReportCard={downloadReportCard} onBackToDashboard={backToDashboard} />
+        <><TopBar roleLabel="Candidate workspace" onLogout={onLogout}/>
+        <CompletionPage reportCard={reportCard} onDownloadReportCard={downloadReportCard} onBackToDashboard={backToDashboard} /></>
       )}
 
       {activePortalMeeting ? (
@@ -1631,35 +1001,8 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
               reason: "fullscreen-exit",
             });
           }}
-          onComplete={(payload) => {
-            void saveInterviewAnalytics(activePortalMeeting.id, {
-              confidenceScore: payload.confidenceScore,
-              eyeContactScore: payload.eyeContactScore,
-              finalScore: payload.finalScore,
-              source: "candidate",
-            });
-            void closeCandidatePortalRoom();
-          }}
         />
       ) : null}
-
-      <Dialog open={showSelectedPopup} onOpenChange={onSelectedPopupOpenChange}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-slate-200 bg-white text-slate-900 sm:w-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <Sparkles className="size-5 text-emerald-600" /> You Are Selected for Interview
-            </DialogTitle>
-            <DialogDescription>
-              HR has shortlisted your profile. Click below to take an interview.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button className="bg-slate-900 text-white hover:bg-slate-800" onClick={enterInterview}>
-              Take an Interview
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={isExamWarningOpen} onOpenChange={setIsExamWarningOpen}>
         <DialogContent className="w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-red-200 bg-white text-slate-900 sm:w-auto sm:max-w-lg">
@@ -1691,7 +1034,7 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isPreflightOpen} onOpenChange={(open) => !isConnecting && !isGeneratingQuestions && setIsPreflightOpen(open)}>
+      <Dialog open={isPreflightOpen} onOpenChange={(open) => !isConnecting && !isLoadingRound && setIsPreflightOpen(open)}>
         <DialogContent className="w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-slate-200 bg-white text-slate-900 sm:w-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900">
@@ -1702,141 +1045,131 @@ function CandidateDashboard({ candidateId, resumes, setResumes, jobs, onLogout }
             </DialogDescription>
           </DialogHeader>
 
-          {/* Show timer instead of loader when generating questions */}
-          {isGeneratingQuestions ? (
-            <div className="flex flex-col items-center justify-center py-10">
-              <Clock3 className="mb-4 size-12 text-indigo-600 animate-pulse" />
-              <h2 className="text-2xl font-bold mb-2 text-slate-900">Your test will start soon</h2>
-              <p className="mb-4 text-lg text-slate-700">Please get ready. The test will begin in:</p>
-              <div className="text-5xl font-mono font-bold text-indigo-700 mb-6">{waitingTimeLeft}s</div>
-              <p className="text-sm text-slate-500">Do not refresh or close this window.</p>
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => void runPreflightCheck("camera")}
-                  disabled={isConnecting || isGeneratingQuestions || preflightStatus.camera === "checking"}
-                  className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
-                    preflightStatus.camera === "passed"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : preflightStatus.camera === "failed"
-                        ? "border-red-200 bg-red-50 text-red-700"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2"><Video className="size-4" /> Camera Check</span>
-                    {preflightStatus.camera === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
-                    {preflightStatus.camera === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
-                    {preflightStatus.camera === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
-                  </span>
-                  {preflightMessages.camera ? (
-                    <span className="mt-1 block text-xs opacity-90">{preflightMessages.camera}</span>
-                  ) : null}
-                </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => void runPreflightCheck("camera")}
+              disabled={isConnecting || isLoadingRound || preflightStatus.camera === "checking"}
+              className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
+                preflightStatus.camera === "passed"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : preflightStatus.camera === "failed"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><Video className="size-4" /> Camera Check</span>
+                {preflightStatus.camera === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
+                {preflightStatus.camera === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
+                {preflightStatus.camera === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
+              </span>
+              {preflightMessages.camera ? (
+                <span className="mt-1 block text-xs opacity-90">{preflightMessages.camera}</span>
+              ) : null}
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => void runPreflightCheck("microphone")}
-                  disabled={isConnecting || isGeneratingQuestions || preflightStatus.microphone === "checking"}
-                  className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
-                    preflightStatus.microphone === "passed"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : preflightStatus.microphone === "failed"
-                        ? "border-red-200 bg-red-50 text-red-700"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2"><Mic className="size-4" /> Microphone Check</span>
-                    {preflightStatus.microphone === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
-                    {preflightStatus.microphone === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
-                    {preflightStatus.microphone === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
-                  </span>
-                  {preflightMessages.microphone ? (
-                    <span className="mt-1 block text-xs opacity-90">{preflightMessages.microphone}</span>
-                  ) : null}
-                </button>
+            <button
+              type="button"
+              onClick={() => void runPreflightCheck("microphone")}
+              disabled={isConnecting || isLoadingRound || preflightStatus.microphone === "checking"}
+              className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
+                preflightStatus.microphone === "passed"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : preflightStatus.microphone === "failed"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><Mic className="size-4" /> Microphone Check</span>
+                {preflightStatus.microphone === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
+                {preflightStatus.microphone === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
+                {preflightStatus.microphone === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
+              </span>
+              {preflightMessages.microphone ? (
+                <span className="mt-1 block text-xs opacity-90">{preflightMessages.microphone}</span>
+              ) : null}
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => void runPreflightCheck("environment")}
-                  disabled={isConnecting || isGeneratingQuestions || preflightStatus.environment === "checking"}
-                  className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
-                    preflightStatus.environment === "passed"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : preflightStatus.environment === "failed"
-                        ? "border-red-200 bg-red-50 text-red-700"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2"><Target className="size-4" /> Quiet Environment</span>
-                    {preflightStatus.environment === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
-                    {preflightStatus.environment === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
-                    {preflightStatus.environment === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
-                  </span>
-                  {preflightMessages.environment ? (
-                    <span className="mt-1 block text-xs opacity-90">{preflightMessages.environment}</span>
-                  ) : null}
-                </button>
-              </div>
+            <button
+              type="button"
+              onClick={() => void runPreflightCheck("environment")}
+              disabled={isConnecting || isLoadingRound || preflightStatus.environment === "checking"}
+              className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
+                preflightStatus.environment === "passed"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : preflightStatus.environment === "failed"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><Target className="size-4" /> Quiet Environment</span>
+                {preflightStatus.environment === "checking" ? <Loader2 className="size-4 animate-spin text-slate-500" /> : null}
+                {preflightStatus.environment === "passed" ? <CheckCircle2 className="size-4 text-emerald-600" /> : null}
+                {preflightStatus.environment === "failed" ? <AlertTriangle className="size-4 text-red-600" /> : null}
+              </span>
+              {preflightMessages.environment ? (
+                <span className="mt-1 block text-xs opacity-90">{preflightMessages.environment}</span>
+              ) : null}
+            </button>
+          </div>
 
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                You cannot pause once started.
-              </p>
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            You cannot pause once started.
+          </p>
 
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  className="border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                  onClick={() => setIsPreflightOpen(false)}
-                  disabled={isConnecting || isGeneratingQuestions}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  className="bg-slate-900 text-white hover:bg-slate-800"
-                  onClick={launchInterviewAfterChecks}
-                  disabled={isConnecting || isGeneratingQuestions || isAnyPreflightChecking}
-                >
-                  I am ready
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              onClick={() => setIsPreflightOpen(false)}
+              disabled={isConnecting || isLoadingRound}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-slate-900 text-white hover:bg-slate-800"
+              onClick={launchInterviewAfterChecks}
+              disabled={isConnecting || isLoadingRound || isAnyPreflightChecking}
+            >
+              I am ready
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
           </>
         )}
       </div>
     </motion.div>
+    </>
   );
 }
 
 function ExamPortal({
-  jobId,
-  candidateId,
+  deadline,
+  submitting,
+  onTimeout,
+  onCodingDraft,
   currentRound,
   questions,
   selectedAnswers,
   onSelectAnswer,
   onSubmitRound,
-  onCodingComplete,
   candidateName,
   jobRole,
   currentJobRounds,
 }: {
-  jobId: string;
-  candidateId: string;
+  deadline: number;
+  submitting:boolean;
+  onTimeout:()=>void;
+  onCodingDraft:(drafts:Record<string,CodingSolution>)=>void;
   currentRound: number;
   questions: InterviewQuestion[];
   selectedAnswers: number[];
   onSelectAnswer: (questionIndex: number, optionIndex: number) => void;
-  onSubmitRound: (manualScore?: number) => void;
-  onCodingComplete: (results: { score: number }) => void;
+  onSubmitRound: () => void;
   candidateName: string;
   jobRole: string;
   currentJobRounds: (string | { name?: string })[];
@@ -1847,39 +1180,28 @@ function ExamPortal({
 
   const isCodingRound = roundName?.toLowerCase().includes("coding");
 
-  const roundTimeLimitSeconds = [1800, 1500, 1200, 2400, 900][currentRound] ?? 1200;
-
-  const [timeRemaining, setTimeRemaining] = useState(roundTimeLimitSeconds);
+  // The server preserves the original deadline across reloads and device checks.
+  const [timeRemaining, setTimeRemaining] = useState(() => Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
   const progress = ((currentRound + 1) / currentJobRounds.length) * 100;
   const answeredCount = selectedAnswers.filter((ans) => ans !== undefined).length;
 
-  // Move useEffect calls before any conditional returns
   useEffect(() => {
-    setTimeRemaining(roundTimeLimitSeconds);
-  }, [roundTimeLimitSeconds]);
+    const tick = () => setTimeRemaining(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 500);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
 
-  useEffect(() => {
-    if (timeRemaining <= 0 || roundTimeLimitSeconds <= 0) {
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setTimeRemaining((prev) => Math.max(0, prev - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [timeRemaining, roundTimeLimitSeconds]);
+  const expired = useRef(false);
+  useEffect(()=>{if(timeRemaining===0 && !expired.current){expired.current=true;onTimeout();}},[timeRemaining,onTimeout]);
 
   if (isCodingRound) {
     return (
-      <div className="fixed inset-0 z-[100] bg-white">
-        <CodingAssessment
-          jobId={jobId}
-          candidateId={candidateId}
-          roundName={roundName}
-          onComplete={onCodingComplete}
-          timeLeftSeconds={roundTimeLimitSeconds}
-        />
+      <div className="h-full bg-white">
+        <Suspense fallback={<div className="portal-canvas grid place-items-center">Opening assessment…</div>}><CodingAssessment
+          questions={questions as unknown as CodingQuestion[]} roundName={roundName} seconds={timeRemaining}
+          onComplete={onSubmitRound} onDraft={onCodingDraft} submitting={submitting}
+        /></Suspense>
       </div>
     );
   }
@@ -1901,10 +1223,10 @@ function ExamPortal({
           </div>
           <div className="flex flex-col items-end gap-3">
             <Badge className="border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              Round {currentRound + 1} of {INTERVIEW_ROUNDS.length}
+              Round {currentRound + 1} of {currentJobRounds.length}
             </Badge>
             <Badge className="border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
-              <Clock3 className="mr-1 size-3" /> {roundTimeLimitSeconds > 0 ? `${minutes}:${seconds} Remaining` : "No Time Limit"}
+              <Clock3 className="mr-1 size-3" /> {minutes}:{seconds} Remaining
             </Badge>
             <div className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs">
               <p className="text-slate-600"><span className="font-semibold text-slate-900">{answeredCount}/{questions.length}</span> Answered</p>
@@ -1929,7 +1251,7 @@ function ExamPortal({
 
       <InterviewRounds
         key={`round-${currentRound}`}
-        currentRound={currentRound}
+        lastRound={currentRound===currentJobRounds.length-1} submitting={submitting}
         questions={questions}
         selectedAnswers={selectedAnswers}
         onSelectAnswer={onSelectAnswer}
@@ -1940,13 +1262,14 @@ function ExamPortal({
 }
 
 function InterviewRounds({
-  currentRound,
+  lastRound, submitting,
   questions,
   selectedAnswers,
   onSelectAnswer,
   onSubmitRound,
 }: {
-  currentRound: number;
+  lastRound:boolean;
+  submitting:boolean;
   questions: InterviewQuestion[];
   selectedAnswers: number[];
   onSelectAnswer: (questionIndex: number, optionIndex: number) => void;
@@ -1979,7 +1302,7 @@ function InterviewRounds({
   }
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-3 pb-4">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">Question {currentQuestionIndex + 1} of {questions.length}</p>
@@ -2063,7 +1386,7 @@ function InterviewRounds({
             </Button>
           ) : (
             <Button
-              disabled={!allAnswered || !isCurrentAnswered}
+              disabled={submitting || !allAnswered || !isCurrentAnswered}
               onClick={() => onSubmitRound()}
               className={`sm:ml-auto ${
                 allAnswered && isCurrentAnswered
@@ -2071,7 +1394,7 @@ function InterviewRounds({
                   : "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
               }`}
             >
-              {currentRound === INTERVIEW_ROUNDS.length - 1 ? "Finish Interview" : "Submit Round and Continue"}
+              {submitting ? "Saving…" : lastRound ? "Finish assessment" : "Submit Round and Continue"}
             </Button>
           )}
         </div>
@@ -2139,19 +1462,9 @@ function CompletionPage({
 
 function TopBar({ roleLabel, onLogout }: { roleLabel: string; onLogout: () => void }) {
   return (
-    <header className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:px-5">
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Recruitment Automation</p>
-        <h1 className="text-xl font-semibold text-slate-900">{roleLabel}</h1>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge className="border border-slate-200 bg-slate-50 text-slate-600">
-          <Clock3 className="mr-1 size-3" /> Live Session
-        </Badge>
-        <Button variant="ghost" className="text-slate-700 hover:bg-slate-100" onClick={onLogout}>
-          Logout
-        </Button>
-      </div>
+    <header className="portal-masthead">
+      <div><span className="portal-brand"><DeskMark/> HireFlow</span><h1 className="portal-title">{roleLabel}</h1></div>
+      <button className="paper-button" onClick={onLogout}>Sign out</button>
     </header>
   );
 }

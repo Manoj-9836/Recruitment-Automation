@@ -17,13 +17,21 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("interview_meetings", sa.Column("interview_type", sa.String(length=32), nullable=False, server_default="hr"))
-    op.add_column("interview_meetings", sa.Column("meeting_status", sa.String(length=32), nullable=False, server_default="scheduled"))
-    op.add_column("interview_meetings", sa.Column("fullscreen_warnings", sa.Integer(), nullable=False, server_default="0"))
-    op.add_column("interview_meetings", sa.Column("confidence_score", sa.Float(), nullable=True))
-    op.add_column("interview_meetings", sa.Column("eye_contact_score", sa.Float(), nullable=True))
-    op.add_column("interview_meetings", sa.Column("final_score", sa.Float(), nullable=True))
-    op.add_column("interview_meetings", sa.Column("analytics_payload", sa.JSON(), nullable=True))
+    existing = {col["name"] for col in sa.inspect(op.get_bind()).get_columns("interview_meetings")}
+    if "interview_type" not in existing:
+        op.add_column("interview_meetings", sa.Column("interview_type", sa.String(length=32), nullable=False, server_default="hr"))
+    if "meeting_status" not in existing:
+        op.add_column("interview_meetings", sa.Column("meeting_status", sa.String(length=32), nullable=False, server_default="scheduled"))
+    if "fullscreen_warnings" not in existing:
+        op.add_column("interview_meetings", sa.Column("fullscreen_warnings", sa.Integer(), nullable=False, server_default="0"))
+    if "confidence_score" not in existing:
+        op.add_column("interview_meetings", sa.Column("confidence_score", sa.Float(), nullable=True))
+    if "eye_contact_score" not in existing:
+        op.add_column("interview_meetings", sa.Column("eye_contact_score", sa.Float(), nullable=True))
+    if "final_score" not in existing:
+        op.add_column("interview_meetings", sa.Column("final_score", sa.Float(), nullable=True))
+    if "analytics_payload" not in existing:
+        op.add_column("interview_meetings", sa.Column("analytics_payload", sa.JSON(), nullable=True))
 
 
 def downgrade() -> None:

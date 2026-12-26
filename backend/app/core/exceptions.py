@@ -27,28 +27,23 @@ async def app_exception_handler(_: Request, exc: AppException) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
 
 
-async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-    payload = ErrorResponse(
-        code="http_error",
-        message=str(exc.detail),
-        details={"status_code": exc.status_code},
-    )
-    return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    message = str(exc.detail) if exc.status_code < 500 or exc.status_code in (502,503,504) else "Request failed"
+    return JSONResponse(status_code=exc.status_code, headers=exc.headers, content={
+        "code": "http_error", "message": message, "requestId": getattr(request.state, "request_id", None),
+    })
 
 
-async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-    payload = ErrorResponse(
-        code="validation_error",
-        message="Request validation failed",
-        details=exc.errors(),
-    )
-    return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content=payload.model_dump())
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    fields = [{"field": ".".join(map(str, e.get("loc", ()))), "code": e.get("type", "invalid")}
+              for e in exc.errors()[:20]]
+    return JSONResponse(status_code=422, content={"code":"validation_error", "message":"Check the submitted fields.",
+        "details":fields, "requestId":getattr(request.state, "request_id", None)})
 
 
-async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONResponse:
-    payload = ErrorResponse(
-        code="internal_server_error",
-        message="An unexpected error occurred",
-        details=str(exc),
-    )
-    return JSONResponse(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, content=payload.model_dump())
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    import logging
+    request_id = getattr(request.state, "request_id", None)
+    logging.getLogger(__name__).error("Unhandled request error %s (%s)", type(exc).__name__, request_id)
+    return JSONResponse(status_code=500, content={"code":"internal_server_error",
+        "message":"An unexpected error occurred", "requestId":request_id})

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 import re
 
-from ai.adk.orchestrators.candidate_evaluation_orchestrator import ADKOrchestratorError, evaluate_with_adk
+from ai.providers.candidate_evaluation import OpenRouterError, evaluate_with_openrouter
 from ai.models.recruitment import CandidateApplicationPayload, CandidateEvaluationResult, EvaluatedProject
 from ai.prompts.recruitment.candidate_evaluation import build_candidate_evaluation_prompt
+
+logger = logging.getLogger(__name__)
 
 
 def _tokenize(text: str) -> set[str]:
@@ -136,6 +139,7 @@ def _fallback_evaluation(payload: CandidateApplicationPayload) -> CandidateEvalu
         )
 
     return CandidateEvaluationResult(
+        requires_review=True,
         ats_score=ats_score,
         suitability=suitability,
         extracted_skills=extracted_skills,
@@ -154,6 +158,7 @@ def _fallback_evaluation(payload: CandidateApplicationPayload) -> CandidateEvalu
 def evaluate_candidate_application(payload: CandidateApplicationPayload) -> CandidateEvaluationResult:
     prompt = build_candidate_evaluation_prompt(payload)
     try:
-        return evaluate_with_adk(prompt)
-    except ADKOrchestratorError:
+        return evaluate_with_openrouter(prompt)
+    except OpenRouterError as exc:
+        logger.warning("OpenRouter evaluation failed; using local fallback: %s", exc)
         return _fallback_evaluation(payload)

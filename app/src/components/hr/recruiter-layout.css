@@ -1,0 +1,74 @@
+/* Signed-in recruiter navigation and workspace */
+.recruiter-desk {--ro-ink:#192d28;--ro-green:#235c4b;--ro-line:#dce2db;--ro-paper:#fffffc;--ro-secondary:#53655c;background:#f4f5ef;display:grid;grid-template-columns:208px minmax(0,1fr);align-items:start}
+.ro-skip {position:fixed;top:8px;left:8px;z-index:200;background:#fff;padding:10px;color:#164e3e;transform:translateY(-150%)}
+.ro-skip:focus {transform:none}
+.recruiter-header {position:sticky;top:0;min-height:100dvh;flex-direction:column;align-items:stretch;gap:0;padding:28px 14px 14px;background:#183d34;color:#f7faf4}
+.recruiter-header .portal-brand {padding:0 10px;font-size:23px;letter-spacing:-.06em}
+.ro-sidebar-label {color:#acc8b9;margin:54px 12px 12px;font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.recruiter-nav {flex-direction:column;gap:5px}
+.recruiter-nav button {justify-content:flex-start;min-height:43px;gap:12px;padding:0 13px;border-radius:8px;color:#d8e6da;font-size:14px}
+.recruiter-nav button[aria-pressed=true] {background:#dcedc7;color:#173d32}
+.recruiter-nav button[aria-pressed=true]::after {display:none}
+.recruiter-nav button:hover:not([aria-pressed=true]) {background:#284d42}
+.ro-account {margin-top:auto;border-top:1px solid #446356;padding:18px 5px 5px;display:flex;gap:10px;align-items:center}
+.ro-account>span {background:#bed8bd;color:#214c3e;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-size:12px;font-weight:750;flex-shrink:0}
+.ro-account div {display:grid;min-width:0}.ro-account b {font-size:13px;overflow-wrap:anywhere}.ro-account small {font-size:11px;color:#bed2c3}
+.ro-signout {margin:6px 0 0;justify-content:flex-start;padding:0 10px;color:#e4eee7}
+.ro-content {width:100%;max-width:1470px;min-width:0;padding:clamp(22px,3.3vh,36px) clamp(18px,3.4vw,54px) 28px}
+.recruiter-heading-row {margin-bottom:18px}.ro-dateline,.ro-today,.ro-focus-label,.ro-focus-action,.ro-date-ticket small {display:inline-flex;align-items:center;gap:7px}
+.ro-dateline {font-size:12px;color:#5e7064}.recruiter-heading-row h1 {font-size:clamp(32px,3.5vw,48px)}
+.ro-today {border:1px solid var(--ro-line);background:#fafbf6;border-radius:22px;padding:7px 12px;font-size:12px;color:#465b4d}
+.ro-lead {display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.ro-focus {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:170px;padding:clamp(18px,2vw,30px);background:#245747;color:white;border-radius:16px}
+.ro-focus:after {content:"";position:absolute;z-index:-1;right:-18%;top:-70%;width:70%;height:270%;background:repeating-linear-gradient(124deg,transparent 0 18px,#83b89a1a 18px 19px,transparent 20px 36px);transform:rotate(8deg);pointer-events:none}
+.ro-focus-copy {min-width:0}.ro-focus-label {font-size:12px;font-weight:650;color:#d6e9cb}
+.ro-focus h2 {margin:9px 0 3px;overflow-wrap:anywhere;font-size:clamp(23px,2.4vw,36px);line-height:1.12;font-weight:750;letter-spacing:-.047em;color:#fff}
+.ro-focus p {margin:0;color:#e1ebe2;font-size:13px}
+.ro-focus-action {background:#ddedbd;color:#1d3f32;border-radius:7px;margin-top:15px;padding:8px 11px;font-size:12px;font-weight:700}
+.ro-focus-action:hover {background:#f2f7db}
+.ro-date-ticket {width:clamp(86px,7.8vw,112px);flex:none;display:grid;justify-items:center;align-content:center;background:#f5f5df;color:#234c3b;padding:12px 4px 9px;border-radius:7px;box-shadow:3px 4px 0 #173f32}
+.ro-date-ticket>span {font-size:11px;text-transform:uppercase;font-weight:750;letter-spacing:.045em}
+.ro-date-ticket strong {font:700 clamp(32px,4vw,58px)/1 var(--font-number);margin:4px 0}
+.ro-date-ticket small {border-top:1px dashed #afbaa0;width:100%;justify-content:center;padding:8px 0 0;font:600 10px var(--font-ui)}
+.recruiter-kpis {margin:0;padding:0;background:var(--ro-paper);border:1px solid var(--ro-line);border-radius:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;overflow:hidden}
+.ro-metric {display:flex;gap:clamp(8px,1vw,16px);align-items:center;padding:clamp(11px,1.55vw,23px);border:0}
+.ro-metric:nth-child(odd) {border-right:1px solid var(--ro-line)}.ro-metric:nth-child(-n+2) {border-bottom:1px solid var(--ro-line)}
+.ro-metric i {width:34px;height:34px;border-radius:10px;background:#e6efdf;color:#3a6048;display:grid;place-items:center;flex:none}
+.ro-metric:nth-child(2) i {background:#f7ebd7;color:#896323}.ro-metric:nth-child(3) i {background:#deeeec;color:#32625f}.ro-metric:nth-child(4) i {background:#eee6da;color:#715940}
+.ro-metric strong {margin:0;font:700 clamp(23px,2.3vw,35px)/1 var(--font-ui);letter-spacing:-.05em}.ro-metric span {margin-top:3px;font-size:12px;line-height:1.22}
+.ro-grid {grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);grid-template-areas:"agenda pipeline" "roles roles";gap:16px;align-items:stretch}
+.ro-panel {border-radius:14px;padding:clamp(16px,1.5vw,22px)}
+.ro-section-heading {gap:8px}.ro-section-heading h2 {font-size:20px}
+.ro-agenda-filter select {border:1px solid var(--ro-line);border-radius:6px;background:#f7f8f4;padding:6px 7px;color:#3b5045;font-size:12px}
+.ro-agenda li button,.ro-roles li button {padding:10px 4px}.ro-zone {color:var(--ro-secondary);font-size:11px}
+.ro-distribution {list-style:none;display:grid;gap:11px;margin:17px 0 0;padding:0}
+.ro-distribution li {display:grid;align-items:center;grid-template-columns:65px minmax(0,1fr) 24px;gap:10px;font-size:13px}
+.ro-distribution b {text-align:right;font-variant-numeric:tabular-nums}
+.ro-distribution i {height:8px;background:#eef1e9;border-radius:6px;overflow:hidden}.ro-distribution em {display:block;height:100%;background:#39775b;border-radius:inherit}
+.ro-distribution li:nth-child(2) em {background:#7b9562}.ro-distribution li:nth-child(3) em {background:#c69751}.ro-distribution li:nth-child(4) em {background:#638e88}.ro-distribution li:nth-child(5) em {background:#304e40}
+.ro-roles ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:9px}.ro-roles li {border:1px solid var(--ro-line);border-radius:9px;background:#fbfcf8}.ro-roles li button {padding:12px}
+.recruiter-filters {background:#e7eee4;border:1px solid #ceddcc;border-radius:12px}
+.ro-file-header {display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#ebf1e6;border-bottom:1px solid #d3dfce;padding:18px;margin:-1px -1px 16px;border-radius:12px}
+.ro-file-header>div {flex:1;min-width:120px}.ro-file-header h2 {margin:0;overflow-wrap:anywhere}.ro-file-header .ro-status {background:#fff}
+.ro-avatar,.ro-card-title>span {width:44px;height:44px;display:grid;place-items:center;background:#245747;color:#f1f6e9;border-radius:12px;font-weight:750}
+.ro-card-title {display:flex;gap:10px;align-items:center}.ro-card-title>span {height:34px;width:34px;background:#e5eddf;color:#355b41}.ro-card-title h2 {font-size:22px}
+.ro-scores {display:grid;gap:3px}.ro-scores fieldset {position:relative;display:flex;align-items:center;justify-content:flex-end;padding:5px 0;min-width:0;border:0;border-bottom:1px solid var(--ro-line)}
+.ro-scores legend {float:left;font-size:13px;font-weight:620;line-height:34px;margin-right:auto}
+.ro-score-choices {display:flex;gap:4px}.ro-score-choices label {position:relative;cursor:pointer}
+.ro-score-choices input {position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.ro-score-choices span {display:grid;place-items:center;width:clamp(24px,2.25vw,34px);height:34px;border:1px solid var(--ro-line);background:#f6f8f3;border-radius:6px;color:#4b5c50;font-size:13px;font-weight:650}
+.ro-score-choices input:checked+span {background:#245747;color:white;border-color:#245747}.ro-score-choices input:focus-visible+span {outline:3px solid #8caf7c;outline-offset:1px}
+.recruiter-desk .availability-columns {grid-template-columns:minmax(215px,.75fr) minmax(0,1.6fr)}
+.recruiter-desk :is(.availability-form,.availability-calendar) {border-radius:14px}
+.ro-month-tools {display:flex;justify-content:flex-end}.ro-month-tools button {min-height:24px;font-size:12px}
+.recruiter-desk .availability-day[aria-current=date]:not([aria-pressed=true]) {box-shadow:inset 0 0 0 1px #608269}
+.recruiter-desk .availability-day[aria-pressed=true],.recruiter-desk .availability-view-button[aria-pressed=true] {background:#245747;color:white}
+@media(min-width:761px) and (max-width:1150px){.recruiter-desk {grid-template-columns:165px minmax(0,1fr)}.recruiter-header {padding-inline:10px}.ro-content {padding-inline:18px}.ro-metric i{width:27px;height:27px}.ro-date-ticket{width:77px}.ro-lead,.ro-grid {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.recruiter-desk .availability-calendar-content {grid-template-columns:1fr}.recruiter-desk .availability-day-details{padding:12px 0;border-left:0}.ro-scores legend {font-size:12px}}
+@media(max-width:760px){.recruiter-desk {display:block}.recruiter-header {position:static;min-height:0;display:grid;grid-template-columns:1fr auto;gap:0;padding:8px 16px 0}.ro-sidebar-label,.ro-account {display:none}.recruiter-header .portal-brand {padding:0;font-size:20px}.recruiter-nav {grid-column:1/-1;grid-row:2;flex-direction:row;justify-content:space-between;gap:5px;padding:5px 0}.recruiter-nav button {padding:0 9px;min-height:38px;gap:6px}.ro-signout{grid-column:2;grid-row:1;margin:0}.ro-content{padding:18px 14px}.recruiter-heading-row {flex-direction:row;align-items:center;flex-wrap:wrap}.ro-lead {grid-template-columns:1fr;gap:10px}.ro-focus {min-height:140px}.ro-date-ticket{width:83px}.recruiter-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}.ro-metric {display:block;padding:10px}.ro-metric i {display:none}.ro-metric:nth-child(n){border:0;border-right:1px solid var(--ro-line)}.ro-metric:last-child{border:0}.ro-grid {display:block}.recruiter-desk .availability-columns{grid-template-columns:minmax(0,1fr)}.ro-score-choices span{width:32px}.ro-today {padding:5px 8px}.ro-mobile-panels button{min-height:40px}.ro-roles ul{grid-template-columns:1fr}}
+@media(max-width:400px){.ro-today{font-size:10px}.ro-metric{padding:9px 7px}.ro-metric span{font-size:11px}.recruiter-nav button{padding:0 6px}.ro-scores legend {font-size:12px}.ro-score-choices{gap:3px}.ro-score-choices span {width:26px}.ro-agenda li button {gap:6px}.ro-section-heading h2{font-size:18px}}
+
+@media(max-width:500px) {
+  .recruiter-header .recruiter-nav {min-width:0;gap:1px}
+  .recruiter-header .recruiter-nav button {padding:0 4px;font-size:clamp(11px,3.2vw,13px)}
+  .recruiter-header .recruiter-nav button:not(.hf-settings-trigger) svg {display:none}
+}

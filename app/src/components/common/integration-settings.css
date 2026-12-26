@@ -1,0 +1,39 @@
+.hf-settings[data-slot="dialog-content"] {
+  background:#fffefa;color:#292a32;border:1px solid #dbd9d1;border-radius:16px;
+  width:min(506px,calc(100vw - 28px));max-height:90dvh;overflow:auto;gap:16px;
+  padding:clamp(18px,4vw,30px);font:14px/1.5 var(--font-ui,system-ui);overflow-wrap:anywhere;
+}
+.hf-settings [data-slot="dialog-title"] {font-size:24px;font-weight:800;letter-spacing:-.035em;margin:0 25px 5px 0}
+.hf-settings [data-slot="dialog-description"],.hf-provider p {color:#5d5d63}
+.hf-settings-note {padding:12px 15px;border-radius:9px;background:#f2f0e9}
+.hf-provider {border-bottom:1px solid #e0ded6;padding-bottom:18px}
+.hf-provider-heading,.hf-provider-actions,.hf-settings footer,.hf-settings button,.hf-provider-heading span {
+  display:flex;align-items:center;gap:8px;
+}
+.hf-provider-icon {width:36px;height:36px;border-radius:10px;justify-content:center;background:#edeaf5;color:#594882}
+.hf-provider + .hf-provider .hf-provider-icon {background:#e2edfc;color:#2762ab}
+.hf-provider-heading h3 {font-size:16px;font-weight:750;letter-spacing:-.02em}
+.hf-provider-heading span:last-child {margin-left:auto;gap:3px;font-size:12px;color:#615e58}
+.hf-provider-heading span.is-linked,.hf-settings footer span {color:#28644d}
+.hf-provider p {margin:9px 0}
+.hf-provider strong {display:block;margin-bottom:9px}
+.hf-settings button:not([data-slot="dialog-close"]) {font-size:13px;font-weight:650;min-height:36px;border-radius:8px;transition:background-color .16s,transform .16s}
+.hf-provider-actions button {padding:0 15px}
+.hf-provider-actions button:first-child {background:#292a32;color:white}
+.hf-provider-actions button:first-child:hover {background:#454754}
+.hf-provider-actions button:nth-child(2),.hf-settings [role=alert] {color:#9c353c}
+.hf-provider-actions button:nth-child(2):hover {background:#fbefec}
+.hf-settings button:disabled {opacity:.56;cursor:wait}
+.hf-settings button:enabled:active {transform:translateY(1px)}
+.hf-settings footer {justify-content:space-between;font-size:12px}
+.hf-settings footer button:hover {text-decoration:underline}
+@media(max-width:760px) {
+  .recruiter-header .recruiter-nav .hf-settings-trigger span {display:none}
+  .recruiter-header .recruiter-nav .hf-settings-trigger svg {display:block}
+  .recruiter-header .recruiter-nav .hf-settings-trigger {justify-content:center;min-width:32px}
+}
+@media(max-width:405px){
+  .hf-provider-heading {flex-wrap:wrap}
+  .hf-provider-heading span:last-child {width:100%;margin-left:0}
+  .hf-settings footer {flex-wrap:wrap}
+}

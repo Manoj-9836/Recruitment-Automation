@@ -6,11 +6,24 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-engine = create_async_engine(
-    settings.database_url,
-    echo=settings.debug,
-    pool_pre_ping=True,
-)
+def make_engine(url):
+    options = {}
+    if url.startswith("postgresql+asyncpg://"):
+        options.update(pool_size=settings.db_pool_size, max_overflow=settings.db_overflow,
+                       pool_timeout=settings.db_wait_seconds, pool_recycle=1800, pool_use_lifo=True,
+                       connect_args={"timeout": settings.db_wait_seconds, "command_timeout": 30})
+    elif url.startswith("sqlite+aiosqlite:///") and not url.endswith(":memory:"):
+        options.update(connect_args={"timeout": 15}, pool_size=5, max_overflow=0, pool_timeout=20)
+    return create_async_engine(url, hide_parameters=True, pool_pre_ping=True, **options)
+
+
+engine = make_engine(settings.database_url)
+reporting_engine = make_engine(settings.reporting_database_url) if settings.reporting_database_url else engine
+
+
+async def reporting_session():
+    async with AsyncSession(reporting_engine, expire_on_commit=False) as session:
+        yield session
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,

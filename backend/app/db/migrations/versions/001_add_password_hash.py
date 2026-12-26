@@ -17,10 +17,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Add password_hash column to users table
-    op.add_column('users', sa.Column('password_hash', sa.String(255), nullable=False, server_default=''))
-    # Remove server default after adding the column
-    op.alter_column('users', 'password_hash', server_default=None)
+    if "password_hash" not in {col["name"] for col in sa.inspect(op.get_bind()).get_columns("users")}:
+        op.add_column("users", sa.Column("password_hash", sa.String(255), nullable=False, server_default=""))
 
 
 def downgrade() -> None:

@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hireflow-analysis
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: hireflow-analysis }
+  template:
+    metadata:
+      labels: { app: hireflow-analysis }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: hireflow-analysis }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: analysis
+          image: hireflow-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          envFrom:
+            - secretRef: { name: hireflow-runtime }
+            - configMapRef: { name: hireflow-scale }
+          command: [python, -m, app.worker]
+          env:
+            - { name: WORKER_KINDS, value: "application,screen,publish" }
+            - { name: WORKER_CONCURRENCY, value: "3" }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hireflow-analysis
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: hireflow-analysis }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hireflow-delivery
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: hireflow-delivery }
+  template:
+    metadata:
+      labels: { app: hireflow-delivery }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: hireflow-delivery }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: delivery
+          image: hireflow-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          envFrom:
+            - secretRef: { name: hireflow-runtime }
+            - configMapRef: { name: hireflow-scale }
+          command: [python, -m, app.worker]
+          env:
+            - { name: WORKER_KINDS, value: "mail,decision" }
+            - { name: WORKER_CONCURRENCY, value: "2" }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hireflow-delivery
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: hireflow-delivery }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hireflow-booking
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: hireflow-booking }
+  template:
+    metadata:
+      labels: { app: hireflow-booking }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: hireflow-booking }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: booking
+          image: hireflow-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          envFrom:
+            - secretRef: { name: hireflow-runtime }
+            - configMapRef: { name: hireflow-scale }
+          command: [python, -m, app.worker]
+          env:
+            - { name: WORKER_KINDS, value: "booking" }
+            - { name: WORKER_CONCURRENCY, value: "2" }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hireflow-booking
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: hireflow-booking }

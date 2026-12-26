@@ -1,0 +1,9 @@
+These weights are loaded locally by the existing TensorFlow.js proctoring models.
+
+BlazeFace (TensorFlow, default TF.js release 1)
+https://www.kaggle.com/models/tensorflow/blazeface/tfJs/default/1
+https://api.kaggle.com/v1/models/tensorflow/blazeface/tfJs/default/1/download
+
+COCO-SSD (TensorFlow.js, SSDLite MobileNet V2)
+https://github.com/tensorflow/tfjs-models/tree/master/coco-ssd
+https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/model.json

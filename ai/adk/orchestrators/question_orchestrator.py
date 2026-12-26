@@ -309,7 +309,6 @@ def generate_questions_with_adk(prompt: str) -> InterviewQuestionList:
             raise QuestionOrchestratorError("Empty response from ADK")
 
         raw_text = "\n".join(text_parts)
-        logger.info("Attempt %d - Output length: %d", attempt + 1, len(raw_text))
 
         try:
             result_json = _safe_parse_json(raw_text)

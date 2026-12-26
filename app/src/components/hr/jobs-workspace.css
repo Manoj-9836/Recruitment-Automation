@@ -1,0 +1,275 @@
+/* The Jobs desk shares the pipeline's ink, paper, grain and type. */
+.jobs-home, .role-editor, .jobs-details {
+  --job-accent: #39614e;
+  --job-wash: #e5eee6;
+  --job-muted: #63635d;
+  --job-radius: 13px;
+  width: min(100%, 1570px);
+  margin-inline: auto;
+  font-size: 14px;
+}
+.jobs-home .desk-heading, .role-editor .desk-heading {margin-bottom: clamp(16px,2.8vh,30px)}
+.jobs-home .desk-search {width:clamp(240px,23vw,370px)}
+.jobs-home .desk-toolbar > *, .role-editor .desk-toolbar button {min-height:42px}
+.jobs-home :is(button,select), .role-editor :is(button,select) {cursor:pointer}
+.jobs-home :is(button,select), .role-editor button {transition:background-color .16s,color .16s,transform .16s,border-color .16s}
+.jobs-home button:disabled, .role-editor button:disabled {cursor:default}
+:is(.jobs-home,.role-editor,.jobs-details) :is(.paper-button,.ink-button):hover:not(:disabled) {transform:translateY(-1px)}
+:is(.jobs-home,.role-editor) button:active:not(:disabled) {transform:translateY(1px)}
+:is(.jobs-home,.role-editor,.jobs-details) :is(button,a,select):focus-visible {outline:3px solid #547c68; outline-offset:2px}
+.jobs-controls,.jobs-status,.jobs-filters,.jobs-icon,.jobs-file-top,.jobs-meta,.jobs-meta span,.jobs-facts dt,
+.jobs-team li,.jobs-file footer,.jobs-count,.jobs-state,.jobs-row,.jobs-file h3,.role-book-title,.role-test,
+.role-page footer,.role-page footer > div,.role-filename {display:flex; align-items:center; gap:9px}
+.jobs-controls {justify-content:space-between; margin:0 0 15px; flex-wrap:wrap}
+.jobs-status {background:#bcbab180; border:1px solid #3e3a3012; border-radius:10px; padding:4px; gap:2px}
+.jobs-status button {display:flex; align-items:center; justify-content:center; gap:8px; padding:6px 15px; font-size:13px; font-weight:650; border-radius:7px; color:#505049}
+.jobs-status button span {font-size:11px; line-height:19px; min-width:21px; background:#3c413410; padding:0 5px; border-radius:5px; font-variant-numeric:tabular-nums}
+.jobs-status button:hover {background:#ffffff45}
+.jobs-status button[aria-pressed=true] {background:var(--sheet); box-shadow:0 1px 4px #37352e24; color:var(--ink)}
+.jobs-status button[aria-pressed=true] span {background:var(--job-wash); color:var(--job-accent)}
+.jobs-filters select {max-width:220px; min-width:0; border-radius:8px; padding:8px 28px 8px 13px; min-height:39px; font:inherit; font-size:13px; font-weight:550; color:var(--ink); background:#f8f7f1; border:1px solid #bdbcb2}
+.jobs-filters select:hover {border-color:#8c8b81}
+.jobs-layout {display:grid; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); gap:clamp(15px,1.7vw,28px); align-items:start}
+.jobs-list,.jobs-file,.jobs-empty,.role-book {background:var(--sheet); border-radius:var(--job-radius); box-shadow:var(--paper-shadow),0 0 0 1px #4f463613; min-width:0}
+.jobs-list {padding:0 10px 10px}
+.jobs-list-head {display:flex; align-items:center; justify-content:space-between; font-size:11px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; color:var(--job-muted); padding:15px 49px 12px 12px}
+.jobs-row {position:relative; gap:4px; padding-right:9px}
+.jobs-row::before {content:""; position:absolute; inset:0 10px auto; border-top:1px solid var(--rule)}
+.jobs-select {border-radius:8px; flex:1; min-width:0; display:grid; align-items:center; text-align:left; grid-template-columns:auto minmax(0,1fr) auto 75px; gap:clamp(9px,1vw,18px); min-height:clamp(62px,8.8vh,90px); padding:9px 0 9px 12px}
+.jobs-title, .jobs-team li div {min-width:0}
+.jobs-title small,.jobs-team strong,.jobs-team small,.jobs-dept {display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.jobs-name {display:flex; align-items:center; gap:6px; transition:color .16s}
+.jobs-name strong {font-size:clamp(14px,1.07vw,17px); line-height:1.25; font-weight:750; letter-spacing:-.025em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}
+.jobs-name svg {flex:none}
+.jobs-row[data-current=true] .jobs-name,.jobs-select:is(:hover,:focus-visible) .jobs-name {color:var(--job-accent)}
+.jobs-select:hover strong {text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
+.jobs-title small, .jobs-team small {font-size:12px; color:var(--job-muted); margin-top:2px}
+.jobs-symbol,.jobs-team li > b,.role-book nav span {display:grid; place-items:center; flex:none}
+.jobs-symbol {height:40px; width:40px; background:#ece9dd; color:#6e6145; border-radius:10px}
+.jobs-symbol[data-icon=Palette] {color:#894f40; background:#f5e4da}
+.jobs-symbol[data-icon=CodeXml] {color:#435f7b; background:#e4ebf2}
+.jobs-symbol[data-icon=ChartNoAxesColumn] {color:#4c6653; background:#e0ebdc}
+.jobs-symbol[data-icon=Megaphone] {color:#805d28; background:#f6eacb}
+.jobs-icon {justify-content:center; width:34px; height:34px; border-radius:7px; color:#5a5e55; flex:none}
+.jobs-icon:hover {background:#292a3112; color:var(--ink)}
+.jobs-trash:hover {color:var(--red); background:#f5e6e4}
+.jobs-count {gap:6px; justify-self:center; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums}
+.jobs-count svg {color:#70766a}
+.jobs-state {gap:6px; font-size:12px; font-weight:650; white-space:nowrap; color:var(--job-accent)}
+.jobs-state:before {content:""; flex:none; width:7px; height:7px; background:#50835f; border-radius:50%}
+.jobs-state[data-closed=true] {color:#70635f}
+.jobs-state[data-closed=true]:before {background:#9c8980}
+.jobs-list .desk-pager {padding:12px 6px 3px}
+.jobs-file {--pad:clamp(18px,2vw,36px); padding:0 var(--pad); border-top:4px solid var(--green)}
+.jobs-file:has(.jobs-state[data-closed=true]) {border-top-color:#94857b}
+.jobs-file > header {padding:clamp(15px,2.4vh,27px) 0}
+.jobs-file-top {gap:12px}
+.jobs-file-top .jobs-state {padding:5px 10px; background:var(--job-wash); border-radius:20px}
+.jobs-file-top .jobs-state[data-closed=true] {background:#efece7}
+.jobs-file-actions {display:flex; flex:none; margin-left:auto; gap:6px}
+.jobs-file-top button {background:transparent; min-height:34px; padding:7px 10px}
+.jobs-list-head:has(~ .jobs-row .jobs-clone-row) {padding-right:83px}
+.jobs-file-top button:hover {background:#f4f3ee}
+.jobs-dept {font-weight:600; font-size:13px; color:var(--job-muted)}
+.jobs-file h2,.jobs-empty h2,.role-step h2 {font-family:var(--font-title); letter-spacing:-.045em; line-height:1.16; overflow-wrap:anywhere}
+.jobs-file h2 {font-size:clamp(24px,2.03vw,34px); margin:14px 0 9px}
+.jobs-meta {flex-wrap:wrap; gap:6px 20px; color:var(--job-muted); font-size:13px}
+.jobs-meta span,.jobs-facts dt {gap:6px; overflow-wrap:anywhere}
+.jobs-meta svg,.jobs-facts svg {width:15px; height:15px; flex:none}
+.jobs-facts {display:grid; grid-template-columns:1.3fr 1fr 1fr; padding:clamp(12px,1.9vh,21px) 0; background:#f2f1eb; border-radius:8px}
+.jobs-facts > div {padding:0 clamp(10px,1.05vw,20px)}
+.jobs-facts > div + div {border-left:1px solid #d9d8ce}
+.jobs-facts dt {font-size:12px; color:var(--job-muted); font-weight:550}
+.jobs-facts dd {font-size:clamp(14px,1.14vw,19px); margin-top:6px; font-weight:750; letter-spacing:-.02em}
+.jobs-file section {padding:clamp(16px,2.45vh,29px) 0}
+.jobs-file h3 {justify-content:space-between; font-size:16px; font-weight:750; letter-spacing:-.025em; margin-bottom:13px}
+.jobs-file h3 span {color:var(--job-muted); font:500 13px var(--font-ui); letter-spacing:0}
+.jobs-pipeline ol {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(6px,.8vw,16px)}
+.jobs-pipeline li b {display:block; font:900 clamp(28px,3.8vh,40px)/1 var(--font-number)}
+.jobs-pipeline li span {display:block; color:var(--job-muted); margin:5px 0 9px; font-size:12px}
+.jobs-pipeline li div {height:5px; border-radius:3px; background:#eaeae3}
+.jobs-pipeline li i {display:block; background:var(--green); height:100%; border-radius:3px; transform-origin:left}
+.jobs-pipeline li:first-child i {background:#a6875d}
+.jobs-pipeline li:nth-child(2) i {background:#b25a53}
+.jobs-pipeline li:nth-child(3) i {background:#5e788e}
+.jobs-team,.jobs-file footer {border-top:1px solid var(--rule)}
+.jobs-team ul {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.jobs-team li > b {width:37px; height:37px; border-radius:50%; background:#efe5da; color:#814f38; font-size:13px}
+.jobs-team li:nth-child(even) > b {background:#e2e9ed; color:#40566f}
+.jobs-team strong {font-size:14px}
+.jobs-team p {font-size:13px; color:var(--job-muted)}
+.jobs-team p button {color:var(--job-accent); font-weight:700; text-decoration:underline; text-underline-offset:3px}
+.jobs-file footer {padding:clamp(14px,2vh,22px) 0; justify-content:flex-end; flex-wrap:wrap}
+.jobs-file footer .jobs-trash {margin-right:auto}
+.jobs-empty {display:grid; text-align:center; justify-items:center; gap:13px; padding:clamp(44px,10vh,108px) 20px}
+.jobs-empty h2 {font-size:23px}
+.jobs-empty p {color:var(--job-muted); margin-bottom:5px}
+
+
+/* Job editor */
+.role-editor {max-width:1170px; --page-pad:clamp(22px,3.2vw,54px)}
+.role-editor .desk-heading > div:first-child {min-width:0; overflow-wrap:anywhere}
+.role-editor .desk-heading p {max-width:65ch; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.role-editor .desk-toolbar {flex:none}
+.role-book {display:grid; grid-template-columns:clamp(216px,21vw,275px) minmax(0,1fr); min-height:clamp(492px,68dvh,665px)}
+.role-book > aside {display:flex; flex-direction:column; background:var(--rail); color:#f7f7f2; padding:clamp(21px,3.6vh,36px) 17px; border-radius:var(--job-radius) 0 0 var(--job-radius)}
+.role-book-title {padding:0 12px 22px; font-weight:700; font-size:16px; letter-spacing:-.015em}
+.role-book nav {display:grid; gap:7px}
+.role-book nav button {display:flex; gap:12px; align-items:center; width:100%; padding:11px 12px; text-align:left; border-radius:8px; color:#dcdedc}
+.role-book nav button:disabled {color:#bdbfca}
+.role-book nav button:not(:disabled):hover {background:#ffffff12}
+.role-book nav button[aria-current=step] {background:#ffffff18; color:#fff}
+.role-book nav button:focus-visible {outline-color:#c1e8c8}
+.role-book nav span {width:28px; height:28px; border:1px solid #ffffff50; border-radius:50%; font-weight:650; font-variant-numeric:tabular-nums; font-size:13px}
+.role-book nav strong {font-weight:600}
+.role-book nav [aria-current=step] span {color:var(--ink); background:#f7f5ee; border-color:transparent}
+.role-book nav [data-done=true] span {background:#b7d3c2; color:#20372b; border-color:transparent}
+.role-draft {margin-top:auto; display:grid; gap:5px; padding:23px 12px 2px; overflow-wrap:anywhere}
+.role-draft small,.role-step > small {font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.11em}
+.role-draft small {border-top:1px solid #ffffff29; padding-top:20px; color:#bfcdbe}
+.role-draft b {font-size:17px; line-height:1.25}
+.role-draft span {font-size:12px; color:#c4c7ce}
+.role-page {display:flex; min-width:0; flex-direction:column}
+.role-step {padding:clamp(23px,4.1vh,45px) var(--page-pad) 24px; flex:1; min-width:0}
+.role-step > small {color:var(--job-accent)}
+.role-step h2 {margin:6px 0; font-size:clamp(22px,1.85vw,30px); outline:none}
+.role-step .role-guidance {font-size:14px; color:var(--job-muted); margin:0 0 clamp(18px,3vh,32px)}
+.role-page .form-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(13px,2.2vh,22px) 22px; align-items:start}
+.role-step .field-label {font-size:13px; gap:6px; min-width:0}
+.role-step .field-label :is(input, select) {background:#fff; color:var(--ink); border:1px solid #cfcec5; width:100%; font-size:14px; min-height:42px; transition:border-color .16s,box-shadow .16s; border-radius:7px; padding:9px 12px}
+.role-step .field-label :is(input,select):focus, .role-upload:focus-within {outline:0; border-color:var(--green); box-shadow:0 0 0 3px #476d5d26}
+.role-step .field-label small, .role-tests p, .role-recruiters p {color:var(--job-muted); font-size:13px; font-weight:450}
+.role-salary {grid-column:1/-1; min-width:0}
+.role-salary legend {font-size:13px; font-weight:650; margin-bottom:6px}
+.role-salary-inputs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px}
+.role-salary .field-label {position:relative}
+.role-salary .field-label span {position:absolute; inset:50% auto auto 12px; transform:translateY(-50%); color:var(--job-muted); font-size:12px; border-right:1px solid var(--rule); width:35px}
+.role-step .role-salary .field-label input {padding-left:58px; font-variant-numeric:tabular-nums}
+.role-salary output {display:block; margin-top:6px; font-weight:650; color:var(--job-accent)}
+.role-page footer {border-top:1px solid var(--rule); padding:clamp(14px,2.4vh,25px) var(--page-pad); justify-content:space-between; gap:8px}
+.role-page footer button {min-height:40px}
+.role-page footer > .paper-button {background:transparent; border-color:transparent; color:var(--job-muted); padding-inline:6px}
+.role-page footer > .paper-button:hover {color:var(--ink); text-decoration:underline}
+.role-page footer .ink-button {min-width:125px}
+.role-upload {position:relative; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:9px; border:1.5px dashed #a5b7a7; background:#f1f5ef; border-radius:11px; text-align:center; padding:30px 18px; min-height:clamp(190px,29vh,300px); color:var(--job-accent)}
+.role-upload:hover,.role-upload[data-drag=true] {border-color:var(--green); background:var(--job-wash)}
+.role-upload strong {font-size:17px; color:var(--ink)}
+.role-upload span:not(.paper-button) {font-size:13px; color:var(--job-muted)}
+.role-upload .paper-button {background:var(--sheet); margin-top:6px}
+.role-upload input {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+.role-filename {margin-top:14px; border:1px solid var(--rule); border-radius:8px; padding:10px 14px; font-weight:600}
+.role-filename span {flex:1; overflow-wrap:anywhere; min-width:0}
+.role-screen > .field-label {grid-template-columns:1fr 90px; align-items:center; background:var(--job-wash); padding:10px 16px; border-radius:9px; font-size:14px}
+.role-tests {margin-top:20px; min-width:0}
+.role-tests p {margin:5px 0 12px}
+.role-test {padding:10px 13px; border:1px solid var(--rule); border-radius:8px; margin-top:8px; background:#f5f4f0; flex-wrap:wrap}
+.role-test[data-checked=true] {background:white}
+.role-test input {accent-color:var(--job-accent); width:17px; height:17px; flex:none}
+.role-tests legend {font-weight:700}
+.role-test label,.role-test > div {display:flex; align-items:center; gap:9px}
+.role-test label {cursor:pointer; flex:1 1 180px; min-width:0}
+.role-test small {display:block; color:var(--job-muted)}
+.role-test > div {font-size:13px; font-weight:650}
+.role-test button {width:34px; min-height:34px; padding:0}
+.role-test button:disabled {opacity:.4}
+.role-recruiter {display:grid; grid-template-columns:1fr 1.3fr 1fr auto; gap:10px; align-items:end; padding-block:12px; border-bottom:1px solid var(--rule); min-width:0}
+.role-recruiter .jobs-icon {margin-bottom:4px}
+.role-recruiters > button {margin-top:16px}
+.role-review {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:23px}
+.role-fact {padding:10px 0; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+.role-fact dt {color:var(--job-muted); font-size:12px; margin-bottom:4px}
+.role-fact dd {font-weight:650}
+.role-fact:nth-child(3), .role-fact:last-child {grid-column:1/-1}
+.role-step .form-error {color:var(--red); font-weight:600}
+.role-step .jq-loading {margin-bottom:12px}
+@media (max-width:1140px) {
+  .jobs-select {grid-template-columns:auto minmax(0,1fr) auto 44px; gap:8px; padding-left:8px}
+  .jobs-symbol {width:33px; height:33px}
+  .jobs-facts svg {display:none}
+  .jobs-list-head {padding-right:32px}
+  .jobs-pipeline li span {font-size:11px}
+  .jobs-pipeline ol {gap:7px}
+  .jobs-row .jobs-state {font-size:11px; gap:4px}
+  .role-recruiter {grid-template-columns:1fr 1fr; align-items:end}
+}
+@media (min-width:901px) and (max-width:990px) {
+  .jobs-pipeline ol {grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:13px}
+  .jobs-count svg {display:none}
+  .jobs-select {grid-template-columns:auto minmax(0,1fr) auto 28px}
+}
+@media (max-width:900px), (max-height:620px) {
+  .jobs-layout {grid-template-columns:minmax(0,1fr)}
+  .jobs-row .jobs-icon,.role-test button,.role-recruiter .jobs-icon {width:44px; min-height:44px}
+  .jobs-status button {padding-inline:10px}
+  .jobs-filters select {max-width:170px}
+  .role-book {grid-template-columns:minmax(0,1fr); min-height:0}
+  .role-book > aside {padding:12px; border-radius:var(--job-radius) var(--job-radius) 0 0}
+  .role-book-title, .role-draft {display:none}
+  .role-book nav {display:flex; gap:5px; justify-content:space-between}
+  .role-book nav button {width:auto; padding:8px 10px}
+  .role-book nav button:not([aria-current=step]) strong {display:none}
+}
+@media (max-width:760px) {
+  .jobs-controls {display:grid; gap:10px; grid-template-columns:minmax(0,1fr)}
+  .jobs-filters select {flex:1; max-width:unset; min-height:44px; padding:8px}
+  .jobs-status button {flex:1; min-height:40px; padding:6px; white-space:nowrap}
+  .jobs-home .desk-heading, .role-editor .desk-heading {flex-direction:column; align-items:stretch; gap:12px}
+  .jobs-home .desk-toolbar {width:100%; gap:8px}
+  .jobs-home .desk-search {flex:1; min-width:0; padding-inline:9px}
+  .jobs-home .desk-toolbar .ink-button {padding:8px 12px}
+  .role-editor .desk-toolbar {width:auto}
+  .role-editor .desk-heading {flex-direction:row; align-items:center; justify-content:space-between}
+  .role-editor .desk-heading .paper-button {padding:7px 9px; font-size:12px; white-space:nowrap}
+  .role-editor .desk-heading .paper-button svg {display:none}
+  .role-editor .desk-heading .title-lockup span {display:none}
+  .role-editor .desk-heading p {max-width:46vw}
+  .jobs-home .desk-toolbar > *, .role-page footer button, .role-step .field-label :is(input, select) {min-height:44px}
+}
+@media (max-width:570px) {
+  .role-salary-inputs {gap:10px}
+  .role-salary .field-label span {left:8px; width:30px}
+  .role-step .role-salary .field-label input {padding-inline:45px 6px}
+  .jobs-list {padding-inline:5px}
+  .jobs-list-head {padding:12px 35px 9px 10px; font-size:10px}
+  .jobs-row {padding-right:2px; gap:0}
+  .jobs-select {grid-template-columns:auto minmax(0,1fr) 38px; gap:4px 8px; padding-block:11px}
+  .jobs-title {grid-column:2}
+  .jobs-select .jobs-symbol {grid-row:1/3}
+  .jobs-row .jobs-state {grid-column:2; font-size:11px}
+  .jobs-count {grid-column:3; grid-row:1/3; font-size:12px; gap:4px}
+  .jobs-title small {font-size:11px}
+  .role-editor {--page-pad:16px}
+  .role-page .form-grid,.role-review,.role-recruiter {grid-template-columns:minmax(0,1fr)}
+  .role-book > aside {padding:8px}
+  .role-book nav {gap:1px}
+  .role-book nav button {padding:8px; flex:1; justify-content:center}
+  .role-book nav button strong {display:none}
+  .role-test > div {margin-left:auto}
+  .role-test label {flex-basis:100%}
+  .jobs-list .desk-pager button, .role-recruiters > button {min-width:44px; min-height:44px}
+  .role-page footer {position:sticky; bottom:calc(56px + env(safe-area-inset-bottom)); background:var(--sheet); border-radius:0 0 var(--job-radius) var(--job-radius); padding:11px; gap:4px; z-index:1}
+  .role-page footer button {padding:8px 10px}
+  .role-page footer .ink-button {min-width:auto}
+  .role-page footer > div {gap:5px}
+  .role-page footer:has([value="review-clone"]) > .paper-button {display:none}
+  .role-page footer:has([value="review-clone"]) > div {width:100%; justify-content:space-between}
+  .role-step .field-label :is(input,select) {font-size:16px; scroll-margin-bottom:145px}
+  .role-recruiter {position:relative; padding-top:20px}
+  .role-recruiter .jobs-icon {position:absolute; right:0; top:0}
+}
+@media (max-width:365px) {
+  .role-salary-inputs {grid-template-columns:minmax(0,1fr)}
+  .jobs-status button {font-size:12px; gap:4px}
+  .jobs-home .desk-toolbar .ink-button {padding-inline:8px}
+  .jobs-home .desk-toolbar .ink-button svg,.role-page footer svg,.jobs-select .jobs-symbol {display:none}
+  .jobs-select {grid-template-columns:0 minmax(0,1fr) 38px; padding-left:0}
+  .role-book nav button {padding-inline:3px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .jobs-name svg {transition:transform .16s}
+  .jobs-select:hover .jobs-name svg {transform:translate(2px,-2px)}
+  .jobs-layout, .jobs-file, .role-step, .jobs-details {animation:jobs-arrive .24s ease-out}
+  .jobs-pipeline li i {animation:jobs-grow .42s ease-out}
+  @keyframes jobs-arrive {from {opacity:0; transform:translateY(5px)}}
+  @keyframes jobs-grow {from {transform:scaleX(0)}}
+}

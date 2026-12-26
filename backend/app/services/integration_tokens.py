@@ -100,7 +100,12 @@ async def get_valid_access_token(db: AsyncSession, *, provider: str) -> str:
     return access
 
 
-def _refresh_zoom_token(settings: Any, refresh_token: str) -> dict[str, Any]:
+def _refresh_zoom_token(settings: Any, refresh_token: str, *, public_client_id: str = "") -> dict[str, Any]:
+    if public_client_id:
+        return form_urlencoded_request(
+            settings.zoom_token_url,
+            data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": public_client_id},
+        )
     basic = base64.b64encode(
         f"{settings.zoom_client_id}:{settings.zoom_client_secret}".encode("utf-8")
     ).decode("utf-8")

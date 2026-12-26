@@ -1,0 +1,531 @@
+.recruiter-desk {
+  --ro-ink:#252d29;
+  --ro-secondary:#58625b;
+  --ro-green:#345b49;
+  --ro-line:#d9ddd4;
+  --ro-paper:#fffefa;
+  background:#f3f3ed;
+  color:var(--ro-ink);
+  min-height:100dvh;
+  font-family:var(--font-ui);
+}
+.recruiter-header {
+  display:flex; align-items:center; gap:clamp(20px,4vw,60px);
+  padding:0 max(4vw, calc((100vw - 1260px)/2)); min-height:62px;
+  background:#29332e; color:#f8f8f1;
+}
+.recruiter-header .portal-brand {margin:0;color:inherit; font-weight:750; font-size:18px; gap:9px; white-space:nowrap;}
+.recruiter-header .desk-mark {color:var(--red);}
+.recruiter-nav {align-self:stretch; display:flex; gap:8px;}
+.recruiter-nav button,.ro-signout,.ro-link,.ro-primary {display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+.recruiter-nav button {position:relative; padding:0 14px; color:#d2dcd3;font-size:14px;font-weight:650;white-space:nowrap;}
+.recruiter-nav button[aria-pressed=true] {color:white;background:#ffffff0d;}
+.recruiter-nav button[aria-pressed=true]::after {content:"";position:absolute;height:3px;inset:auto 12px 0;background:#b9d5b2;border-radius:3px 3px 0 0;}
+.ro-signout {margin-left:auto; font-size:13px;min-height:40px;white-space:nowrap;color:#e3e8e2;}
+.ro-content {max-width:calc(1260px + 8vw); margin:auto; padding:clamp(22px,3.5vh,38px) 4vw 24px;}
+.recruiter-heading-row,.ro-section-heading,.recruiter-actions,.availability-calendar-header,.availability-panel-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;}
+.recruiter-heading-row {margin-bottom:clamp(16px,2.4vh,24px);}
+.ro-dateline {margin:0 0 5px;color:var(--ro-secondary);font-size:13px;font-weight:600;}
+.recruiter-heading-row h1,.recruiter-setup h1 {font:800 clamp(30px,3.1vw,46px)/1.09 var(--font-ui);letter-spacing:-.052em;margin:0;}
+.ro-primary,.recruiter-desk .ink-button {background:var(--ro-green);color:white;border:1px solid var(--ro-green);border-radius:7px;}
+.ro-primary {padding:10px 16px;min-height:40px;font-size:14px;font-weight:650;}
+.ro-link {color:var(--ro-green);font-size:13px;font-weight:700;min-height:32px;}
+.ro-link:hover,.ro-signout:hover {text-decoration:underline;text-underline-offset:3px;}
+.ro-primary:hover,.recruiter-desk .ink-button:hover {background:#294d3b;}
+.recruiter-desk :is(button,input,select,textarea):focus-visible {outline:3px solid #648c72;outline-offset:3px;}
+.recruiter-header button:focus-visible {outline-color:#d0e8c2;outline-offset:-4px;}
+.ro-reminder {display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#f7f1de;border:1px solid #e6d9ae;color:#56491e;border-radius:8px;padding:3px 13px;font-size:13px;margin-bottom:14px;}
+.ro-reminder .ro-link {margin-left:auto;color:inherit;}
+.recruiter-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#e2e9df;border:1px solid #cbd8c9;border-radius:12px;padding:clamp(13px,2vh,22px) 0;margin-bottom:16px;}
+.ro-metric {padding:0 clamp(14px,2vw,28px);border-right:1px solid #bdcebd;}
+.ro-metric:last-child {border-right:none;}
+.ro-metric span {display:flex;align-items:center;gap:8px;color:#405547;font-weight:620;font-size:13px;}
+.ro-metric strong {display:block;font:750 clamp(34px,4.5vh,46px)/1 var(--font-number);margin-top:6px;font-variant-numeric:tabular-nums;}
+.ro-mobile-panels,.ro-mobile-editor.ro-link {display:none;}
+.availability-result {margin-bottom:10px;color:var(--ro-green);font-size:14px;}
+.ro-grid {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"pipeline agenda" "roles agenda";gap:16px;align-items:start;}
+.ro-panel {min-width:0;padding:clamp(16px,1.6vw,24px);background:var(--ro-paper);border:1px solid var(--ro-line);border-radius:12px;box-shadow:0 2px 3px #28372b08;}
+.ro-pipeline {grid-area:pipeline;}
+.ro-agenda {grid-area:agenda;}
+.ro-roles {grid-area:roles;}
+.ro-section-heading h2 {margin:0;font-size:clamp(17px,1.55vw,21px);line-height:1.2;font-weight:750;letter-spacing:-.035em;}
+.ro-section-heading>span {font-size:12px;color:var(--ro-secondary);}
+.ro-stage-chart {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1.5vw,22px);margin:18px 0 0;padding:0;list-style:none;}
+.ro-stage-chart li {min-width:0;}
+.ro-stage-chart b {font-size:16px;}
+.ro-stage-chart span {font-size:12px;color:var(--ro-secondary);}
+.ro-bar-track {display:flex;align-items:end;border-bottom:1px solid #c7d2c6;height:clamp(34px,5.6vh,60px);margin:4px 0;}
+.ro-bar-track i {display:block;width:100%;border-radius:4px 4px 0 0;background:#98b19c;transform-origin:bottom;}
+.ro-stage-chart li:nth-child(2) i {background:#81a48b;}
+.ro-stage-chart li:nth-child(3) i {background:#668e74;}
+.ro-stage-chart li:nth-child(4) i {background:#4e765e;}
+.ro-stage-chart li:last-child i {background:var(--ro-green);}
+.ro-agenda ol,.ro-roles ul {list-style:none;margin:12px 0 0;padding:0;}
+.ro-agenda li,.ro-roles li {border-top:1px solid #e5e7df;}
+.ro-agenda li button,.ro-roles li button {display:flex;align-items:center;gap:12px;width:100%;padding:12px 2px;text-align:left;border-radius:4px;color:inherit;}
+.ro-agenda li button:hover,.ro-roles li button:hover {background:#f0f4ec;}
+.ro-agenda time {display:grid;align-content:center;min-width:75px;gap:2px;padding:2px 9px 2px 0;border-right:2px solid #cad8ca;}
+.ro-agenda time strong {font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums;}
+.ro-agenda time small,.ro-person small,.ro-role-count {font-size:12px;line-height:1.35;color:var(--ro-secondary);}
+.ro-person {display:grid;gap:2px;min-width:0;flex:1;}
+.ro-person b {font-size:14px;line-height:1.3;overflow-wrap:anywhere;}
+.ro-person small {overflow-wrap:anywhere;}
+.ro-status {display:inline-flex;align-items:center;align-self:center;gap:5px;font-size:11px;font-weight:650;line-height:1.1;padding:5px 8px;white-space:nowrap;border-radius:20px;color:#725b27;background:#f4eddb;}
+.ro-status::before {content:"";background:currentColor;height:5px;width:5px;border-radius:50%;}
+.ro-status.is-booked {color:#365c44;background:#e5efe2;}
+.ro-role-icon,.availability-icon {width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:8px;background:#e7ede5;color:var(--ro-green);}
+.ro-role-count {white-space:nowrap;}
+.ro-empty,.recruiter-empty-state {display:flex;align-items:center;justify-content:center;gap:10px;padding:25px 12px;color:var(--ro-secondary);font-size:14px;text-align:center;}
+.recruiter-search {display:flex;align-items:center;gap:9px;width:min(320px,100%);padding:9px 12px;min-height:42px;border:1px solid #bec7bc;border-radius:7px;background:var(--ro-paper);}
+.recruiter-search input {border:none;background:transparent;min-width:0;width:100%;font-size:14px;}
+.recruiter-search:focus-within {outline:2px solid #648c72;outline-offset:2px;}
+.recruiter-search input:focus-visible {outline:0;}
+.recruiter-filters.desk-form,.recruiter-ratings {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.recruiter-filters {padding:16px;background:#e6ece3;border:1px solid #ccd8ca;border-radius:10px;}
+.recruiter-columns {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:16px;margin-top:16px;align-items:start;}
+.recruiter-desk .field-label {min-width:0;font-size:13px;}
+.recruiter-desk .field-label :is(input,select,textarea) {min-width:0;width:100%;font-size:14px;border-color:#c9cec5;}
+.recruiter-card h2 {font-size:24px;line-height:1.2;font-weight:750;letter-spacing:-.04em;margin:5px 0;}
+.recruiter-card h3 {font-size:16px;font-weight:700;margin:20px 0 8px;}
+.recruiter-card p,.recruiter-actions span {font-size:13px;color:var(--ro-secondary);}
+.ro-timeline {margin:0 0 14px;padding:0;list-style:none;}
+.ro-timeline li {display:grid;gap:3px;border-left:2px solid #a7bea8;margin-top:10px;padding-left:10px;font-size:14px;}
+.ro-timeline small {font-size:12px;color:var(--ro-secondary);}
+.recruiter-setup form {padding:24px;}
+.recruiter-setup {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.recruiter-setup form {
+  width: min(100%, 410px);
+}
+.recruiter-inline-error {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.recruiter-reminder {
+  margin: 0 0 15px;
+}
+.recruiter-empty-state {
+  padding: 20px;
+  border: 1px dashed #bdbab1;
+  border-radius: 8px;
+  color: #5b5a56;
+  font-size: 13px;
+}
+.availability-panel {
+  margin-top: 20px;
+}
+.availability-reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid #ded5bb;
+  border-left: 4px solid #a4772a;
+  border-radius: 9px;
+  background: #fffaf0;
+  margin-bottom: 14px;
+}
+.availability-reminder b {
+  display: block;
+  font-weight: 750;
+}
+.availability-reminder p {
+  margin: 3px 0 0;
+  font-size: .9rem;
+  color: #5c5b55;
+}
+.availability-columns {
+  display: grid;
+  grid-template-columns: minmax(275px, .76fr) minmax(0, 1.64fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.availability-form,
+.availability-calendar {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 25px);
+  border: 1px solid #e5e2d9;
+  border-radius: 12px;
+  background: rgba(252, 252, 248, .95);
+  box-shadow: 0 2px 7px #27251e14;
+}
+.availability-panel-heading {
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.availability-icon {
+  width: 42px;
+  height: 42px;
+}
+.availability-panel-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.availability-panel-heading p {
+  margin: 3px 0 0;
+  color: #65635e;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.availability-form h3 {
+  margin: 0 0 11px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.availability-form .field-label {
+  margin: 0 0 10px;
+}
+.availability-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.availability-form .recruiter-actions {
+  margin-top: 15px;
+}
+.availability-form .recruiter-actions .ink-button {
+  width: 100%;
+}
+.availability-calendar-header {
+  align-items: flex-start;
+}
+.availability-calendar-header .availability-panel-heading {
+  margin-bottom: 0;
+}
+.availability-view-toggle {
+  display: flex;
+  gap: 6px;
+}
+.availability-view-button {
+  flex: none;
+  font-size: 11px;
+}
+.availability-view-button[aria-pressed="true"] {
+  color: #fff;
+  border-color: #2b2d34;
+  background: #2b2d34;
+}
+.availability-list-view {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.availability-list-view article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e5e2d9;
+  border-radius: 9px;
+  background: #fcfbf7;
+}
+.availability-list-view article p {
+  margin: 3px 0;
+  font-size: 11px;
+}
+.availability-list-view article small {
+  color: #66645f;
+  font-size: 10px;
+}
+.availability-list-view > p {
+  color: #66645f;
+  font-size: 12px;
+}
+.availability-calendar-content {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.08fr);
+  gap: 22px;
+  margin-top: 12px;
+}
+.availability-month {
+  min-width: 0;
+  padding: 7px 10px 11px;
+  border: 1px solid #e8e5dc;
+  border-radius: 10px;
+}
+.availability-month-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.availability-month-heading h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.availability-month-heading button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+.availability-month-heading button:hover {
+  background: #efeee8;
+}
+.availability-day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+}
+.availability-weekday {
+  padding: 7px 0;
+  color: #5f5e59;
+  font-size: 10px;
+  font-weight: 650;
+}
+.availability-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 35px;
+  height: 35px;
+  margin: 1px 0;
+  border-radius: 50%;
+  color: #303137;
+  font-size: 12px;
+}
+.availability-day:hover {
+  background: #eeece6;
+}
+.availability-day[aria-pressed="true"] {
+  background: #2b2d34;
+  color: white;
+}
+.availability-day.outside-month {
+  color: #aaa9a1;
+}
+.availability-day i {
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #7958bb;
+}
+.availability-day[aria-pressed="true"] i {
+  background: #fff;
+}
+.availability-day-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 20px;
+  border-left: 1px solid #e3e0d7;
+}
+.availability-day-details > h3 {
+  margin: 5px 0 6px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.availability-slot {
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: 45px;
+  padding: 6px 9px;
+  border: 1px solid #e5e2d9;
+  border-radius: 24px;
+  background: #fcfbf7;
+}
+.availability-slot-clock,
+.availability-slot-check {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #f0efe9;
+}
+.availability-slot-check {
+  background: #303137;
+  color: white;
+}
+.availability-slot > div:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.availability-slot b {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.availability-slot small {
+  overflow: hidden;
+  color: #6a6862;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.availability-item-actions {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.availability-item-actions .paper-button {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 10px;
+}
+.availability-empty {
+  margin: 0;
+  padding: 13px 3px;
+  color: #66645f;
+  font-size: 11px;
+}
+.availability-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f0ebf5;
+  color: #4e485b;
+  font-size: 10px;
+}
+.availability-notice svg {
+  flex: none;
+  color: #7856ba;
+}
+.availability-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+.availability-toast__content {
+  flex: 1;
+  min-width: 0;
+}
+.availability-toast__content b {
+  display: block;
+  margin-bottom: 4px;
+}
+.availability-toast__content ul {
+  max-height: 160px;
+  margin: 0;
+  overflow-y: auto;
+  padding-left: 18px;
+}
+.availability-toast__content li {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.availability-toast__action {
+  flex: none;
+  border: 1px solid #ffffff50;
+  border-radius: 12px;
+  padding: 4px 9px;
+  color: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.availability-toast__action:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+.recruiter-setup form {
+  padding: clamp(16px, 2vw, 28px);
+}
+.recruiter-desk .availability-panel {margin-top:0;}
+.recruiter-desk .availability-columns {grid-template-columns:minmax(260px,.8fr) minmax(0,1.95fr);}
+.recruiter-desk :is(.availability-form,.availability-calendar) {border-color:var(--ro-line);background:var(--ro-paper);box-shadow:0 2px 3px #28372b08;}
+.recruiter-desk .availability-form {gap:6px;}
+.recruiter-desk .availability-form .field-label {margin-bottom:2px;}
+.recruiter-desk .availability-panel-heading {margin-bottom:8px;}
+.recruiter-desk .availability-panel-heading p,.recruiter-desk .availability-list-view article p,.recruiter-desk .availability-empty {font-size:13px;}
+.recruiter-desk .availability-notice {background:#e7eee3;color:#344f3c;font-size:12px;}
+.recruiter-desk .availability-notice svg {color:var(--ro-green);}
+.recruiter-desk .availability-day i {background:var(--ro-green);}
+.recruiter-desk .availability-day[aria-pressed=true] i {background:white;}
+.recruiter-desk .availability-slot b {font-size:13px;}
+.recruiter-desk .availability-slot small {font-size:12px;}
+.recruiter-desk .availability-day-details {padding-left:14px;}
+.recruiter-desk .availability-calendar-content {grid-template-columns:minmax(235px,1fr) minmax(180px,1fr);gap:16px;}
+@media (max-width:1000px) {
+  .recruiter-desk .availability-calendar-content {grid-template-columns:1fr;}
+  .recruiter-desk .availability-day-details {border-left:0;padding:12px 0 0;border-top:1px solid var(--ro-line);}
+  .availability-calendar-header {align-items:start;flex-wrap:wrap;}
+  .ro-agenda li button {gap:7px;}
+}
+@media (max-width:760px) {
+  .recruiter-header {gap:16px;padding-inline:18px;}
+  .recruiter-nav {gap:0;}
+  .recruiter-nav button {padding-inline:9px;font-size:13px;}
+  .ro-content {padding-inline:18px;}
+  .ro-mobile-panels {display:flex;gap:6px;margin:0 0 10px;}
+  .ro-mobile-panels button {flex:1;font-size:13px;font-weight:650;padding:8px 4px;border:1px solid var(--ro-line);border-radius:6px;background:var(--ro-paper);}
+  .ro-mobile-panels button[aria-pressed=true] {color:#fff;background:var(--ro-green);border-color:var(--ro-green);}
+  .ro-grid {display:block;}
+  .ro-grid[data-panel=agenda] :is(.ro-pipeline,.ro-roles),.ro-grid[data-panel=pipeline] :is(.ro-agenda,.ro-roles),.ro-grid[data-panel=roles] :is(.ro-pipeline,.ro-agenda) {display:none;}
+  .recruiter-columns,.recruiter-desk .availability-columns {grid-template-columns:minmax(0,1fr);}
+  .ro-mobile-editor.ro-link {display:inline-flex;margin-bottom:10px;}
+  .availability-columns[data-editor=false] .availability-form,.availability-columns[data-editor=true] .availability-calendar {display:none;}
+  .availability-calendar {grid-row:1;}
+  .availability-reminder {align-items:flex-start;flex-direction:column;}
+  .availability-toast {align-items:flex-start;flex-direction:column;}
+  .availability-toast__action {align-self:flex-end;}
+  .recruiter-desk .availability-day-details {min-width:0;}
+}
+@media (max-width:560px) {
+  .recruiter-header {display:grid;grid-template-columns:1fr auto;gap:0;min-height:0;padding-top:8px;}
+  .recruiter-header .portal-brand {font-size:16px;}
+  .ro-signout {grid-column:2;grid-row:1;}
+  .recruiter-nav {grid-column:1/-1;grid-row:2;justify-content:space-between;}
+  .recruiter-nav button {min-height:44px;gap:5px;padding-inline:5px;}
+  .ro-content {padding:18px 12px 22px;}
+  .recruiter-heading-row {align-items:start;flex-direction:column;gap:10px;}
+  .recruiter-heading-row .ro-primary {display:none;}
+  .recruiter-kpis {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px;}
+  .ro-metric:nth-child(2) {border-right:0;}
+  .ro-metric span {font-size:12px;}
+  .ro-metric strong {font-size:32px;}
+  .ro-panel {padding:14px;}
+  .ro-reminder {gap:4px 7px;}
+  .ro-reminder .ro-link {margin-left:24px;}
+  .ro-agenda time {min-width:58px;}
+  .ro-agenda time small {font-size:10px;}
+  .ro-agenda li button>svg,.ro-roles li button>svg {display:none;}
+  .ro-stage-chart {gap:6px;}
+  .ro-stage-chart span {font-size:11px;}
+  .recruiter-filters.desk-form {grid-template-columns:minmax(0,1fr);}
+  .recruiter-ratings {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .availability-list-view article {align-items:start;flex-direction:column;}
+  .availability-month {padding-inline:3px;}
+  .availability-day {width:min(100%,34px);height:34px;}
+  .availability-view-button {min-height:40px;}
+  .recruiter-search {width:100%;}
+}
+@media (max-width:375px) {
+  .recruiter-header {padding-inline:12px;}
+  .recruiter-nav button svg,.ro-metric span svg {display:none;}
+  .recruiter-nav button {padding-inline:7px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ro-overview,.recruiter-assignment-section,.availability-panel {animation:ro-enter .22s ease-out;}
+  .ro-bar-track i {animation:ro-grow .28s ease-out;}
+  .recruiter-desk button {transition:background-color .15s,color .15s;}
+  @keyframes ro-enter {from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+  @keyframes ro-grow {from{transform:scaleY(.05);}to{transform:scaleY(1);}}
+}

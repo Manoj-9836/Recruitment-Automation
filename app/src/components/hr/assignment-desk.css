@@ -1,0 +1,450 @@
+/* Recruiter assignments */
+.recruiter-desk:has(> .ad-workspace) {
+  background:#f4f6f2;
+}
+.ro-content.ad-workspace {
+  margin:0 auto;
+  --ad-muted:#607069;
+  --ad-green:#215d49;
+  --ad-sage:#e8f3e7;
+  --ad-gap:clamp(15px,1.6vw,24px);
+  --ad-shadow:0 2px 3px #143b2712, 0 8px 24px -12px #15372a14;
+}
+.ad-workspace .recruiter-heading-row {margin-bottom:clamp(16px,2.8vh,30px)}
+.ad-workspace .recruiter-heading-row h1 {font-size:clamp(32px,3.1vw,44px);font-weight:760}
+.ad-workspace .recruiter-search {
+  color:var(--ad-muted);
+  width:min(365px,100%);
+  padding:10px 15px;
+  min-height:46px;
+  border:1px solid #d7dfd7;
+  border-radius:12px;
+  background:white;
+  box-shadow:0 2px 5px #15372a06;
+}
+.ad-workspace .recruiter-search svg {flex:none}
+.ad-workspace .recruiter-search input {color:var(--ro-ink)}
+.ad-workspace .recruiter-search input::placeholder {color:#6a7871}
+.ad-workspace .recruiter-empty-state {background:white;border-radius:14px;flex-wrap:wrap;overflow-wrap:anywhere;padding:45px 15px}
+.ad-desk,.ad-sidebar {display:grid;gap:var(--ad-gap);min-width:0;grid-template-columns:minmax(0,1fr)}
+.ad-desk {font-size:14px;line-height:1.45}
+.ad-desk :is(h2,h3,p,ol,ul) {margin:0;overflow-wrap:anywhere}
+.ad-desk :is(button,a,select,summary) {cursor:pointer}
+.ad-desk :is(button,a):active {transform:translateY(1px)}
+.ad-desk :is(button,select,a,summary):focus-visible,.ad-brief:focus-visible {outline:3px solid #79ad90;outline-offset:2px}
+.ad-desk svg {flex:none}
+.ad-columns {display:grid;grid-template-columns:clamp(225px,28%,346px) minmax(0,1fr);gap:var(--ad-gap);align-items:start}
+.ad-roster,.ad-team,.ad-brief,.ad-columns>.ad-empty {
+  background:#fff;
+  border:1px solid #dfe5de;
+  border-radius:18px;
+  box-shadow:var(--ad-shadow);
+  min-width:0;
+}
+.ad-title small,.ad-title h2,.ad-when,.ad-start,.ad-review,.ad-team summary,.ad-name,.ad-identity p,
+.ad-identity p span,.ad-resources button,.ad-tabs button,.ad-day,.ad-day span,.ad-state {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+/* Next interview */
+.ad-feature {
+  display:flex;
+  gap:18px;
+  align-items:center;
+  background:linear-gradient(110deg,#e3f1dc,#edf5e5);
+  border:1px solid #cfdfc8;
+  padding:14px var(--ad-gap);
+  border-radius:16px;
+  color:#214b3c;
+}
+.ad-ticket {
+  display:grid;
+  flex:none;
+  width:50px;
+  text-align:center;
+  font-size:23px;
+  line-height:1.45;
+  letter-spacing:-.05em;
+  font-weight:750;
+  background:white;
+  box-shadow:0 2px 0 #baceb9,0 4px 8px #173b2410;
+  border-radius:9px;
+  overflow:hidden;
+}
+.ad-ticket b {background:#33654e;color:white;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px}
+.ad-title {flex:1;min-width:0}
+.ad-title small {color:#3b694d;font-size:11px;font-weight:760;letter-spacing:.07em;text-transform:uppercase}
+.ad-title i,.ad-state:before {content:"";display:block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.ad-title i {background:#408251;box-shadow:0 0 0 3px #5c9b5e1f}
+.ad-title h2 {gap:1px 12px;flex-wrap:wrap;font-size:19px;font-weight:740;letter-spacing:-.03em;margin-top:2px;color:#153d2f}
+.ad-title h2 span {font-size:13px;font-weight:500;color:#4c6654;letter-spacing:0;border-left:1px solid #b4caae;padding-left:12px}
+.ad-when {font-weight:680;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ad-start,.ad-review {
+  min-height:40px;
+  padding:0 15px;
+  justify-content:center;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:680;
+  white-space:nowrap;
+  background:#215742;
+  color:white;
+}
+.ad-review {background:#ffffffbf;border:1px solid #ccdcca;color:#1a4a38}
+.ad-review:hover {background:white;border-color:#99b49f}
+.ad-start:hover {background:#133c2d}
+.ad-start:disabled {cursor:wait;opacity:.72}
+
+/* Role, candidates and interview team */
+.ad-roster {padding:18px 10px 10px}
+.ad-switchers {margin:0 8px}
+.ad-select {position:relative;min-width:0;color:#456657}
+.ad-select svg {position:absolute;pointer-events:none;top:50%;transform:translateY(-50%);right:11px}
+.ad-select svg:first-child {left:13px}
+.ad-select select {
+  width:100%;
+  min-width:0;
+  display:block;
+  appearance:none;
+  line-height:1.4;
+  padding:11px 33px 11px 40px;
+  color:#244539;
+  background:#f7f9f6;
+  border:1px solid #dce4dc;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:640;
+  text-overflow:ellipsis;
+}
+.ad-select select:hover {background:#f1f6ef;border-color:#b8cdbb}
+.ad-picker {display:none}
+.ad-roster h2,.ad-team summary {display:flex;align-items:center;gap:9px;font-size:16px;letter-spacing:-.025em;font-weight:730}
+.ad-roster h2 {padding:19px 10px 11px}
+.ad-roster h2 span,.ad-tabs b {
+  padding:2px 7px;
+  background:#edf1ec;
+  color:#4f665a;
+  font-size:12px;
+  font-weight:700;
+  border-radius:7px;
+}
+.ad-list {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:4px;
+  max-height:clamp(268px,46dvh,580px);
+  overflow-y:auto;
+}
+.ad-list button,.ad-team li {display:flex;gap:11px;align-items:center;text-align:left;min-width:0}
+.ad-list button {padding:9px 10px;border:1px solid transparent;border-radius:12px}
+.ad-list button:hover {background:#f5f8f4}
+.ad-list button[aria-pressed=true] {background:#e6f2e6;border-color:#c9e1c9;color:#154a38}
+.ad-list button:focus-visible {outline-offset:-3px}
+.ad-initials {
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:13px;
+  font-weight:720;
+  letter-spacing:-.02em;
+  flex:none;
+  background:#d7ece7;
+  color:#225b53;
+}
+.ad-initials[data-tone="1"] {background:#fce6d7;color:#8a4523}
+.ad-initials[data-tone="2"] {background:#dfeaf8;color:#325580}
+.ad-initials[data-tone="3"] {background:#f6ecc7;color:#78521f}
+.ad-initials[data-tone="4"] {background:#e9edd0;color:#495f25}
+.ad-list button[aria-pressed=true] .ad-initials {background:#255a48;color:#fff}
+.ad-list button span+span {flex:1;min-width:0}
+.ad-list :is(small,b) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ad-list b {font-weight:690;letter-spacing:-.015em}
+.ad-list small,.ad-team small,.ad-interviewer small {font-size:12px;color:var(--ad-muted);margin-top:3px}
+.ad-list button>svg {color:#87978c}
+.ad-list button[aria-pressed=true]>svg {color:var(--ad-green)}
+.ad-team summary {padding:15px 19px;list-style:none;font-size:15px}
+.ad-team summary::-webkit-details-marker {display:none}
+.ad-team summary svg {color:#557464}
+.ad-team summary svg:last-child {margin-left:auto}
+.ad-team:not([open]) summary svg:last-child {transform:rotate(-90deg)}
+.ad-team summary:hover {color:var(--ad-green)}
+.ad-team ul {list-style:none;display:grid;gap:10px;padding:0 19px 17px}
+.ad-team .ad-initials {width:31px;height:31px;font-size:11px}
+.ad-team b {font-size:13px;font-weight:620;flex:1;overflow-wrap:anywhere}
+.ad-team small {margin:0}
+.ad-desk em {font-size:11px;font-weight:660;font-style:normal;color:#215840;background:#d4ead9;padding:2px 6px;border-radius:5px;margin-left:6px;display:inline-block}
+
+/* Selected candidate */
+.ad-brief {container:brief / inline-size;--ad-inset:clamp(16px,3.8cqi,34px)}
+.ad-profile {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:clamp(22px,4cqi,34px) var(--ad-inset);
+  border-radius:17px 17px 0 0;
+  background:radial-gradient(ellipse at 89% 125%,#487d57,transparent 64%),linear-gradient(100deg,#173e34 15%,#1b5345 70%,#29664b);
+  color:white;
+}
+.ad-waves {
+  position:absolute;
+  pointer-events:none;
+  z-index:-1;
+  inset:0 0 0 auto;
+  width:68%;
+  height:100%;
+  fill:none;
+  stroke:#cff997;
+  stroke-width:.95;
+  opacity:.42;
+  mask-image:linear-gradient(to right,transparent,#000 78%);
+}
+.ad-identity {display:flex;align-items:center;gap:19px}
+.ad-identity>div {min-width:0}
+.ad-profile .ad-initials {
+  width:clamp(54px,9cqi,74px);
+  height:clamp(54px,9cqi,74px);
+  color:#204537;
+  background:#d9f2b7;
+  box-shadow:0 0 0 4px #ffffff1c,0 7px 14px #092a201a;
+  font-size:clamp(18px,3.35cqi,26px);
+  letter-spacing:-.045em;
+}
+.ad-name {gap:5px 13px;flex-wrap:wrap}
+.ad-name h2 {font-size:clamp(24px,4.3cqi,36px);line-height:1.12;font-weight:700;letter-spacing:-.046em}
+.ad-name>span {color:#e4f8d2;font-size:12px;line-height:1.5;font-weight:580;background:#ffffff14;border:1px solid #dfffc43d;padding:3px 10px;border-radius:20px;overflow-wrap:anywhere}
+.ad-identity p {gap:5px 18px;flex-wrap:wrap;font-size:14px;color:#daebe1;margin-top:8px}
+.ad-identity p span {gap:6px}
+.ad-resources {display:flex;gap:11px;margin-top:clamp(20px,3.4cqi,29px)}
+.ad-resources button {
+  justify-content:center;
+  padding:10px 16px;
+  background:#163f34a8;
+  border:1px solid #ffffff59;
+  border-radius:10px;
+  color:white;
+  font-size:14px;
+  font-weight:640;
+  line-height:1.4;
+}
+.ad-resources button:hover {background:#366553;border-color:#ffffff94}
+.ad-resources .ad-questions {background:#d5f3aa;color:#183e2d;border-color:#d5f3aa;box-shadow:0 3px 8px #102c221a}
+.ad-resources .ad-questions:hover {background:#e4fcc1;border-color:#e4fcc1}
+.ad-profile button:focus-visible {outline-color:#defab8}
+.ad-tabs {
+  display:flex;
+  gap:clamp(12px,4.2cqi,34px);
+  align-items:center;
+  padding:0 var(--ad-inset);
+  border-bottom:1px solid var(--ro-line);
+}
+.ad-tabs button {position:relative;align-self:stretch;min-height:65px;font-weight:650;color:var(--ad-muted)}
+.ad-tabs button:hover,.ad-tabs button[aria-pressed=true] {color:var(--ad-green)}
+.ad-tabs button[aria-pressed=true]:after {content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--ad-green);border-radius:3px 3px 0 0}
+.ad-tabs button[aria-pressed=true] b {background:var(--ad-sage);color:var(--ad-green)}
+.ad-tabs .ad-select {margin-left:auto}
+.ad-tabs select {font-size:12px;padding:8px 32px 8px 11px;border-radius:8px}
+
+/* Schedule and feedback */
+.ad-schedule,.ad-brief .recruiter-card {padding:clamp(19px,3.7cqi,31px) var(--ad-inset)}
+.ad-schedule {display:grid;gap:25px;grid-template-columns:minmax(0,1fr)}
+.ad-day {justify-content:space-between;font-size:16px;font-weight:710;letter-spacing:-.025em}
+.ad-day>svg {color:var(--ad-green)}
+.ad-day span {gap:6px;margin-left:auto;font-weight:500;font-size:13px;letter-spacing:0;color:var(--ad-muted)}
+.ad-timeline {list-style:none;padding:15px 0 0}
+.ad-timeline li {
+  display:grid;
+  grid-template-columns:110px 38px minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px;
+  padding:18px 14px;
+  border-radius:12px;
+}
+.ad-timeline li.ad-mine {background:#f0f7ed}
+.ad-timeline time {font-variant-numeric:tabular-nums;font-size:14px;font-weight:680;letter-spacing:-.01em}
+.ad-round {
+  display:grid;
+  place-items:center;
+  position:relative;
+  border:1px solid #dfe7df;
+  background:#f6f8f5;
+  border-radius:50%;
+  color:#547160;
+  width:38px;
+  height:38px;
+}
+.ad-mine .ad-round {color:white;background:#30684f;border-color:#30684f}
+.ad-timeline li:not(:last-child) .ad-round:after {
+  position:absolute;
+  content:"";
+  top:100%;
+  height:46px;
+  border-left:1px dashed #bfd0c1;
+}
+.ad-interviewer {overflow-wrap:anywhere}
+.ad-interviewer b {font-size:15px;font-weight:670;letter-spacing:-.015em}
+.ad-interviewer small {display:block;font-size:13px}
+.ad-state {gap:7px;font-size:12px;font-weight:620;border-radius:16px;padding:5px 10px;color:#1c6148;background:#dff1e7}
+.ad-state[data-status=proposed] {color:#8d540e;background:#fff1d8}
+.ad-state[data-status=ended] {color:#657169;background:#f0f2ef}
+.ad-empty {display:grid;justify-items:center;text-align:center;padding:clamp(36px,7cqi,65px) 12px;color:var(--ad-muted)}
+.ad-empty>span {
+  display:grid;
+  place-items:center;
+  width:62px;
+  height:62px;
+  border-radius:20px;
+  background:#edf5e6;
+  box-shadow:inset 0 0 0 1px #d6e6cf,0 0 0 6px #f7faf5;
+  color:#356548;
+  margin-bottom:24px;
+  transform:rotate(-6deg);
+}
+.ad-empty h3 {color:#234136;font-size:18px;letter-spacing:-.035em;font-weight:700}
+.ad-empty p {font-size:14px;margin-top:5px}
+.ad-brief .recruiter-card {min-width:0;gap:17px;box-shadow:none;border:none;background:none}
+.ad-brief .ro-card-title h2 {font-size:18px;font-weight:710;letter-spacing:-.035em}
+.ad-brief .ro-card-title small {margin-left:auto;font-size:12px;font-weight:600;color:var(--ad-green);white-space:nowrap}
+.ad-brief .ro-scores fieldset {padding:8px 0;border-color:#e5ebe4}
+.ad-brief .ro-scores legend {font-size:14px}
+.ad-brief .ro-score-choices {gap:7px}
+.ad-brief .ro-score-choices span {width:clamp(32px,6cqi,44px);height:36px;background:white;border-radius:9px}
+.ad-brief .ro-score-choices input:checked+span {background:var(--ad-green);color:white;border-color:var(--ad-green)}
+.ad-brief .ro-score-choices label:hover input:not(:checked)+span {background:#edf6ea;border-color:#a5c7a4}
+.ad-workspace .ad-brief .field-label textarea {padding:12px 14px;border-radius:10px;border-color:#d9e1d8;background:#fafcf9;resize:vertical}
+.ad-brief .recruiter-actions {flex-wrap:wrap;gap:10px}
+.ad-brief .recruiter-actions button {border-radius:10px;padding:12px 19px}
+
+/* Compact detail pane, including beside a tablet roster */
+@container brief (max-width:610px) {
+  .ad-timeline li {grid-template-columns:97px 32px minmax(0,1fr) auto;gap:10px;padding:16px 10px}
+  .ad-timeline time {font-size:13px}
+  .ad-timeline .ad-round {width:32px;height:32px}
+  .ad-interviewer b {font-size:14px}
+  .ad-interviewer small {font-size:12px}
+  .ad-tabs button {gap:6px}
+  .ad-resources button {font-size:13px;padding:10px 13px}
+  .ad-identity p {font-size:13px}
+}
+@container brief (max-width:500px) {
+  .ad-identity {gap:13px}
+  .ad-waves {width:74%;opacity:.28}
+  .ad-identity p {font-size:12px;margin-top:6px;gap:4px 9px}
+  .ad-identity p svg {width:13px}
+  .ad-name {gap:5px 8px}
+  .ad-name>span {font-size:11px;padding:2px 7px}
+  .ad-resources {gap:8px}
+  .ad-resources button {padding:10px 7px;font-size:12px;flex:1;min-height:42px;gap:6px}
+  .ad-resources .ad-questions svg:last-child {display:none}
+  .ad-tabs {gap:14px;flex-wrap:wrap}
+  .ad-tabs button {font-size:13px;min-height:55px}
+  .ad-tabs .ad-select {max-width:100%}
+  .ad-tabs select {padding:8px 24px 8px 8px}
+  .ad-tabs .ad-select svg {right:6px}
+  .ad-day {font-size:14px;gap:6px}
+  .ad-day span {font-size:12px}
+  .ad-timeline li {grid-template-columns:32px 1fr auto;gap:3px 10px}
+  .ad-round {grid-column:1;grid-row:1/3}
+  .ad-timeline li:not(:last-child) .ad-round:after {height:66px}
+  .ad-timeline time {grid-column:2;font-size:12px;color:var(--ad-muted)}
+  .ad-interviewer {grid-column:2}
+  .ad-timeline li>:last-child {grid-area:1/3/3/4}
+  .ad-state {font-size:11px;padding:5px 8px}
+  .ad-timeline .ad-start {padding:0 9px;font-size:12px}
+  .ad-brief .ro-score-choices {gap:4px}
+  .ad-brief .ro-scores legend {font-size:13px}
+}
+@container brief (max-width:425px) {
+  .ad-tabs button>svg:first-child {display:none}
+  .ad-tabs {gap:12px}
+  .ad-brief .ro-card-title>span {display:none}
+  .ad-brief .ro-card-title h2 {font-size:16px}
+  .ad-brief .ro-scores fieldset {display:block}
+  .ad-brief .ro-scores legend {float:none;line-height:22px}
+  .ad-brief .ro-score-choices {gap:8px}
+  .ad-brief .ro-score-choices label {flex:1}
+  .ad-brief .ro-score-choices span {width:100%;height:38px}
+}
+@container brief (max-width:355px) {
+  .ad-resources button {font-size:12px;padding:8px 4px;gap:4px;flex:auto}
+  .ad-identity p span:first-child svg,.ad-day span svg,.ad-timeline .ad-round,.ad-state:before,.ad-tabs button svg {display:none}
+  .ad-day {font-size:13px}
+  .ad-name h2 {font-size:21px}
+  .ad-timeline li {grid-template-columns:0 1fr auto;padding-inline:6px;column-gap:4px}
+  .ad-tabs {gap:8px}
+  .ad-tabs button {font-size:12px;gap:3px}
+  .ad-tabs select {font-size:11px;padding-left:5px}
+  .ad-tabs b {padding:1px 4px}
+  .ad-profile .ad-initials {width:46px;height:46px}
+}
+@container brief (max-width:320px) {
+  .ad-resources button svg,.ad-day>svg {display:none}
+  .ad-tabs button b {display:none}
+  .ad-tabs .ad-select {max-width:115px}
+  .ad-brief .ro-card-title {flex-wrap:wrap}
+  .ad-interviewer b {font-size:13px}
+}
+
+/* Narrow workspaces */
+@media(max-width:1100px) {
+  .ad-feature {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 14px}
+  .ad-ticket {grid-row:1/3}
+  .ad-feature>:last-child {grid-area:1/3/3/4}
+  .ad-when {font-size:13px}
+  .ad-roster {padding:12px 7px 7px}
+  .ad-roster h2 {padding:15px 7px 10px}
+  .ad-switchers {margin:0 5px}
+  .ad-list button,.ad-team li {gap:8px}
+  .ad-list button {padding:9px 8px}
+  .ad-list .ad-initials {width:34px;height:34px;font-size:12px}
+  .ad-list b,.ad-team b {font-size:13px}
+  .ad-team summary {padding:16px 13px}
+  .ad-team ul {padding:0 13px 16px}
+}
+@media(max-width:760px) {
+  .ad-workspace {--ad-gap:14px}
+  .ad-workspace .ro-dateline {display:none}
+  .ad-workspace .recruiter-heading-row {gap:14px;margin-bottom:14px}
+  .ad-workspace .recruiter-search {flex:1 1 290px;min-height:43px}
+  .ad-workspace .recruiter-search input {font-size:13px}
+  .ad-columns {grid-template-columns:minmax(0,1fr)}
+  .ad-sidebar {display:contents}
+  .ad-team {order:1}
+  .ad-roster {background:none;border:none;border-radius:0;box-shadow:none;padding:0}
+  .ad-roster h2,.ad-list {display:none}
+  .ad-switchers {display:flex;gap:9px;margin:0}
+  .ad-switchers .ad-select {display:block;flex:1}
+  .ad-switchers .ad-select:first-child {flex:1.16}
+  .ad-switchers select {background:white;font-size:13px;padding:11px 26px 11px 32px;min-height:44px}
+  .ad-switchers .ad-select svg:first-child {left:9px;width:15px}
+  .ad-switchers .ad-select svg:last-child {right:8px;width:14px}
+}
+@media(max-width:550px) {
+  .ad-feature {gap:2px 11px;padding:12px}
+  .ad-title small {font-size:10px;letter-spacing:.035em}
+  .ad-title h2 {font-size:16px}
+  .ad-title h2 span {display:none}
+  .ad-title {grid-column:2/-1}
+  .ad-when {font-size:12px}
+  .ad-when svg {display:none}
+  .ad-ticket {width:44px;font-size:20px}
+  .ad-feature>:last-child {grid-area:2/3/3/4;font-size:12px;padding:0 5px;min-height:32px;gap:3px}
+  .ad-feature .ad-review {border:0;background:transparent;color:#205639}
+  .ad-feature .ad-review:hover {text-decoration:underline}
+}
+@media(max-width:375px) {
+  .ad-feature>:last-child {grid-area:3/2/4/4;justify-self:start;padding:0}
+  .ad-feature .ad-start {padding:0 10px}
+  .ad-switchers select {padding-left:9px}
+  .ad-switchers .ad-select svg:first-child {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ad-workspace .ad-desk :is(button,select) {transition:background-color .18s,color .18s,border-color .18s,transform .18s}
+  .ad-resources button:hover,.ad-start:hover {transform:translateY(-1px)}
+  .ad-schedule,.ad-brief .recruiter-card {animation:ad-in .2s ease-out}
+  @keyframes ad-in {from {opacity:0;transform:translateY(4px)}}
+}

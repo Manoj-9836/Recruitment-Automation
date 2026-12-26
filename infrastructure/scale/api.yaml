@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hireflow-api
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: hireflow-api }
+  template:
+    metadata:
+      labels: { app: hireflow-api }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: hireflow-api }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: hireflow-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          envFrom:
+            - secretRef: { name: hireflow-runtime }
+            - configMapRef: { name: hireflow-scale }
+          ports:
+            - { name: http, containerPort: 8000 }
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - { name: Host, value: "127.0.0.1" }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - { name: Host, value: "127.0.0.1" }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+              httpHeaders:
+                - { name: Host, value: "127.0.0.1" }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hireflow-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: hireflow-api }

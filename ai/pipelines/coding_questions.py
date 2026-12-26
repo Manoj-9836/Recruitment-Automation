@@ -11,7 +11,7 @@ def build_coding_question_prompt(payload: QuestionGenerationPayload) -> str:
 The assessment MUST include exactly 3 questions:
 1. One "Problem Solving Coding" question (Focus: Data Structures, Algorithms, or Core Logic).
 2. One "Database (Backend)" question (Focus: SQL Querying, Schema Design, or Data Relationships).
-3. One "Frontend Coding" question (Focus: HTML/CSS/JS UI implementation, Component logic, or DOM manipulation).
+3. One "Frontend Coding" question (Focus: JavaScript UI data transformations).
 
 CONTEXT (Job Description):
 {payload.jd_text[:1500]}
@@ -30,10 +30,10 @@ OUTPUT REQUIREMENTS:
     - Example cases
     - Constraints
 - "boilerplate" must be valid starter code:
-    - For "coding": Python or C++ boilerplates.
-    - For "sql": Table schema is provided, candidate writes the SELECT/INSERT query.
-    - For "frontend": A mix of HTML/CSS/JS or a React-like component structure in JS.
-- "test_cases" must be an array of at least 3 objects with "input" and "output" strings (if these are objects/JSON, they MUST be returned as a JSON-stringified string, not a raw JSON object).
+    - For "coding": Python starter using input() and print(), no third-party imports. Set solution_language to python.
+    - For "sql": SQLite SELECT query. schema_sql contains CREATE TABLE statements only. Each test input contains INSERT statements for a fresh database. Expected output uses pipe-separated columns and newline-separated rows in a deterministic order. Set solution_language to sql.
+    - For "frontend": Test pure JavaScript UI data transformations (no DOM or packages). Read the string stdin, print with console.log. Set solution_language to javascript.
+- "test_cases" must be an array of 3 to 5 objects with "input" and "output" strings (if these are objects/JSON, they MUST be returned as a JSON-stringified string, not a raw JSON object).
 - For "sql", also provide "schema_sql" to set up the tables.
 
 Provide output strictly as a flat JSON object matching the InterviewQuestionList schema (do not wrap it in a root key like "InterviewQuestionList").

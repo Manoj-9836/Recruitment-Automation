@@ -1,0 +1,8 @@
+{
+  "zone": "Asia/Kolkata",
+  "startHour": 9,
+  "stepMinutes": 15,
+  "sessionMinutes": 45,
+  "sessions": 4,
+  "startCount": 32
+}

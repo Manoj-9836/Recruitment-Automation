@@ -1,0 +1,37 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: hireflow-work-reader
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: hireflow-scaler
+      key: connection
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: hireflow-analysis
+spec:
+  scaleTargetRef:
+    name: hireflow-analysis
+  minReplicaCount: 2
+  maxReplicaCount: 8
+  pollingInterval: 15
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 600
+          policies:
+            - { type: Pods, value: 1, periodSeconds: 120 }
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: hireflow-work-reader
+      metadata:
+        query: >-
+          SELECT count(*) FROM work_items
+          WHERE kind IN ('application', 'screen', 'publish')
+          AND due <= EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)::bigint
+        targetQueryValue: "10"

@@ -28,14 +28,14 @@ export function CodingOnboarding({ onComplete, jobTitle }: OnboardingProps) {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-white font-sans text-slate-900">
+    <div className="assessment-onboarding flex h-screen w-full overflow-hidden bg-white font-sans text-slate-900">
       {/* Left Sidebar */}
       <div className="flex w-1/3 flex-col border-r border-slate-100 p-12">
         <div className="mb-12 flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-lg">
             <ShieldCheck className="size-6" />
           </div>
-          <span className="text-xl font-black tracking-tight">HireOS</span>
+          <span className="text-xl font-black tracking-tight">HireFlow</span>
         </div>
 
         <div className="flex-1">
@@ -68,7 +68,7 @@ export function CodingOnboarding({ onComplete, jobTitle }: OnboardingProps) {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-slate-50 p-6">
+        <div className="rounded-lg bg-slate-50 p-6">
           <p className="text-sm font-medium leading-relaxed text-slate-500">
             Ensure you have a stable internet connection and are in a quiet environment. 
             The proctoring system is active.
@@ -174,7 +174,7 @@ export function CodingOnboarding({ onComplete, jobTitle }: OnboardingProps) {
                 </div>
 
                 <div className="space-y-4">
-                   <div className="flex items-start space-x-3 rounded-2xl border border-transparent bg-white p-5 transition-all hover:border-indigo-100 hover:shadow-md">
+                   <div className="flex items-start space-x-3 rounded-lg border border-transparent bg-white p-5 transition-all hover:border-indigo-100 hover:shadow-md">
                      <Checkbox 
                         id="terms" 
                         checked={agreedTerms}
@@ -187,7 +187,7 @@ export function CodingOnboarding({ onComplete, jobTitle }: OnboardingProps) {
                      </label>
                    </div>
                    
-                   <div className="flex items-start space-x-3 rounded-2xl border border-transparent bg-white p-5 transition-all hover:border-indigo-100 hover:shadow-md">
+                   <div className="flex items-start space-x-3 rounded-lg border border-transparent bg-white p-5 transition-all hover:border-indigo-100 hover:shadow-md">
                      <Checkbox 
                         id="integrity" 
                         checked={agreedIntegrity}

@@ -1,850 +1,461 @@
-import { useEffect, useRef, useState } from "react";
-import { Camera, Check, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { toast } from "react-toastify";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { isAxiosError } from "axios";
+import {
+  ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Building2, Check, CheckCheck,
+  ChevronDown, CircleHelp, ClipboardCheck, CloudUpload, FileText, Globe, GraduationCap,
+  Link2, Loader2, LockKeyhole, Mail, MapPin, Pencil, Phone, Plus, Trash2, UserRound, UsersRound, X,
+  type LucideIcon,
+} from "lucide-react";
+import { DeskMark } from "@/components/layout/DeskShell";
+import CandidatePortrait from "@/components/common/CandidatePortrait";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { sampleJobs } from "@/data/hiringDesk";
 import { getPublicJob, submitJobApplication } from "@/lib/api";
-import type { PublicJobPosting } from "@/types/recruitment";
+import type { CandidateGender, JobPosting, PublicJobPosting } from "@/types/recruitment";
+import "./job-application.css";
 
-type JobApplicationFormProps = {
-  applySlug: string;
-};
-
-type WizardStep = 1 | 2 | 3;
-
-type Gender = "male" | "female" | "other" | "";
-
-type EducationEntry = {
-  id: string;
-  degree: string;
-  institution: string;
-  graduationYear: string;
-};
-
-type EducationDraft = {
-  degree: string;
-  institution: string;
-  graduationYear: string;
-};
-
-const STEP_LABELS: Array<{ id: WizardStep; title: string }> = [
-  { id: 1, title: "Basic Details" },
-  { id: 2, title: "Contact Details" },
-  { id: 3, title: "Verification" },
+const steps = [
+  { label: "Personal details", icon: UserRound, hint: "Tell us a little about yourself and how to reach you." },
+  { label: "Experience", icon: BriefcaseBusiness, hint: "Share your background and any links to your work. All fields are optional." },
+  { label: "Education", icon: GraduationCap, hint: "Add each qualification separately, or continue without one." },
+  { label: "Résumé", icon: FileText, hint: "Attach a PDF with selectable text so we can read your résumé." },
+  { label: "Review & submit", icon: ClipboardCheck, hint: "Check your details. You can edit any section before submitting." },
 ];
+const reviewStep = steps.length - 1;
+const genderLabels: Record<CandidateGender, string> = {
+  male: "Male", female: "Female", other: "Other", undisclosed: "Prefer not to say",
+};
+const blankEducation = { degree: "", institution: "", year: "" };
+type Education = typeof blankEducation;
 
-const GENDER_OPTIONS: Array<{ value: Exclude<Gender, "">; label: string }> = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
-  { value: "other", label: "Other" },
-];
+const initialDetails = {
+  fullName: "", email: "", phone: "", location: "", dob: "",
+  company: "", experience: "", linkedin: "", portfolio: "", summary: "",
+};
+type Field = keyof typeof initialDetails;
+type Issue = Field | keyof Education | "gender" | "resume";
+type Errors = Partial<Record<Issue, string>>;
 
-const fieldLabelClass = "text-sm font-semibold text-slate-700";
-const inputFocusClass =
-  "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:border-blue-500";
+export function GenderField({ value, onChange, error, application = false }: {
+  value: CandidateGender | "";
+  onChange: (value: CandidateGender | "") => void;
+  error?: string;
+  application?: boolean;
+}) {
+  const select = (
+    <select aria-label="Gender" name="gender" required value={value}
+      aria-invalid={!!error} aria-describedby={error ? "ja-gender-error" : undefined}
+      onChange={e => onChange(e.target.value as CandidateGender | "")}>
+      <option value="">{application ? "Select gender" : "Select an option"}</option>
+      {Object.entries(genderLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+    </select>
+  );
+  if (!application) return <label className="field-label">Gender{select}</label>;
+  return (
+    <label className="ja-field">
+      <span>Gender<Required /></span>
+      <span className="ja-input">
+        <UsersRound />
+        {select}
+        <ChevronDown className="ja-chevron" />
+      </span>
+      <ErrorText name="gender" error={error} />
+    </label>
+  );
+}
 
-export default function JobApplicationForm({ applySlug }: JobApplicationFormProps) {
-  const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const resumeInputRef = useRef<HTMLInputElement | null>(null);
-  const defaultTitleRef = useRef(document.title);
+function Required() {
+  return <span aria-hidden="true" className="ja-required"> *</span>;
+}
 
+function ErrorText({ name, error }: { name: Issue; error?: string }) {
+  return error ? <small id={`ja-${name}-error`} className="ja-error">{error}</small> : null;
+}
+
+function ApplicationHelp() {
+  return (
+    <Dialog>
+      <DialogTrigger className="ja-help"><CircleHelp size={18} />Need help?</DialogTrigger>
+      <DialogContent className="ja-help-panel">
+        <DialogTitle>Application help</DialogTitle>
+        <DialogDescription>Keep this tab open while you apply. Your answers stay here until you submit or reload the page.</DialogDescription>
+        <h3>What do I need?</h3>
+        <p>Enter your full name and email, choose a gender option and attach your résumé. You can choose “Prefer not to say”.</p>
+        <h3>What if my résumé won’t upload?</h3>
+        <p>Export your document as a PDF with selectable text. Scanned images and password-protected files may be unreadable.</p>
+        <h3>Can I change my answers?</h3>
+        <p>Use Back or select a completed step. On the review screen, choose Edit beside the section you want to change.</p>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function JobApplicationForm({ applySlug, preview = false, previewJob }: { applySlug: string; preview?: boolean; previewJob?: JobPosting }) {
   const [job, setJob] = useState<PublicJobPosting | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submittedCandidateName, setSubmittedCandidateName] = useState("");
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
-
-  const [fullName, setFullName] = useState("");
-  const [dob, setDob] = useState("");
-  const [gender, setGender] = useState<Gender>("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [location, setLocation] = useState("");
-  const [totalExperience, setTotalExperience] = useState("");
-  const [currentCompany, setCurrentCompany] = useState("");
-  const [linkedinUrl, setLinkedinUrl] = useState("");
-  const [portfolioUrl, setPortfolioUrl] = useState("");
-  const [educationList, setEducationList] = useState<EducationEntry[]>([]);
-  const [educationDraft, setEducationDraft] = useState<EducationDraft>({
-    degree: "",
-    institution: "",
-    graduationYear: "",
-  });
-  const [editingEducationId, setEditingEducationId] = useState<string | null>(null);
-  const [professionalSummary, setProfessionalSummary] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [step, setStep] = useState(0);
+  const [furthest, setFurthest] = useState(0);
+  const [details, setDetails] = useState(initialDetails);
+  const [gender, setGender] = useState<CandidateGender | "">("");
+  const [education, setEducation] = useState<Education[]>([]);
+  const [entry, setEntry] = useState<Education>(blankEducation);
+  const [editIndex, setEditIndex] = useState(-1);
   const [resume, setResume] = useState<File | null>(null);
-  const [isResumeDragActive, setIsResumeDragActive] = useState(false);
-  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
-  const [profilePhotoPreviewUrl, setProfilePhotoPreviewUrl] = useState<string>("");
-
-  const isEditingEducation = Boolean(editingEducationId);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const data = await getPublicJob(applySlug);
-        if (!cancelled) {
-          setJob(data);
-        }
-      } catch {
-        if (!cancelled) {
-          toast.error("Invalid or expired application link.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [applySlug]);
+  const [dragging, setDragging] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const visited = useRef(false);
+  const editingReview = furthest === reviewStep && step < reviewStep;
 
   useEffect(() => {
-    if (job?.title) {
-      document.title = `${job.title} | Hiring Agent`;
-      return;
-    }
-
-    document.title = "Hiring Agent";
-  }, [job?.title]);
-
-  useEffect(() => {
-    const defaultTitle = defaultTitleRef.current;
-
-    return () => {
-      document.title = defaultTitle;
-    };
-  }, []);
+    let current = true;
+    const sample = preview && (previewJob ?? sampleJobs.find(j => j.id === applySlug));
+    const request = preview
+      ? Promise.resolve(sample ? { ...sample, applySlug: sample.id } : null)
+      : getPublicJob(applySlug);
+    request.then(j => { if (current) setJob(j); })
+      .catch(() => { if (current) setJob(null); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [applySlug, preview, previewJob, retry]);
 
   useEffect(() => {
-    if (!profilePhoto) {
-      setProfilePhotoPreviewUrl("");
+    const original = document.title;
+    if (job) document.title = job.title + " · Apply with HireFlow";
+    return () => { document.title = original; };
+  }, [job]);
+
+  useEffect(() => {
+    if (!visited.current) return;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step, submitted]);
+
+  function clearIssue(key: Issue) {
+    if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
+  }
+
+  function showErrors(issues: Errors) {
+    setErrors(issues);
+    const first = Object.keys(issues)[0];
+    if (first) requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus());
+    return !first;
+  }
+
+  function field(key: Field, label: string, placeholder: string, Icon?: LucideIcon, type = "text", autoComplete?: string) {
+    const required = key === "fullName" || key === "email";
+    return (
+      <label className={"ja-field" + (required ? " ja-wide" : "")}>
+        <span>{label}{required && <Required />}</span>
+        <span className="ja-input">
+          {Icon && <Icon />}
+          <input type={type} name={key} required={required} autoComplete={autoComplete} placeholder={placeholder}
+            max={type === "date" ? new Date().toLocaleDateString("sv-SE") : undefined}
+            inputMode={key === "experience" ? "decimal" : undefined}
+            aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `ja-${key}-error` : undefined}
+            value={details[key]} onChange={e => {
+              setDetails({ ...details, [key]: e.target.value });
+              clearIssue(key);
+            }} />
+        </span>
+        <ErrorText name={key} error={errors[key]} />
+      </label>
+    );
+  }
+
+  function selectResume(file?: File) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf") || !file.size) {
+      showErrors({ resume: "Choose a non-empty PDF file." });
       return;
     }
-
-    const objectUrl = URL.createObjectURL(profilePhoto);
-    setProfilePhotoPreviewUrl(objectUrl);
-
-    return () => {
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [profilePhoto]);
-
-  const getEducationAsString = () => {
-    return educationList
-      .map((entry) => `${entry.degree} - ${entry.institution} (${entry.graduationYear})`)
-      .join(", ");
-  };
-
-  const resetEducationDraft = () => {
-    setEducationDraft({
-      degree: "",
-      institution: "",
-      graduationYear: "",
-    });
-    setEditingEducationId(null);
-  };
-
-  const saveEducationEntry = () => {
-    if (!educationDraft.degree.trim() || !educationDraft.institution.trim() || !educationDraft.graduationYear.trim()) {
-      toast.error("Please complete degree, institution, and graduation year.");
-      return;
-    }
-
-    if (editingEducationId) {
-      setEducationList((prev) =>
-        prev.map((item) =>
-          item.id === editingEducationId
-            ? {
-                ...item,
-                degree: educationDraft.degree.trim(),
-                institution: educationDraft.institution.trim(),
-                graduationYear: educationDraft.graduationYear.trim(),
-              }
-            : item,
-        ),
-      );
-      toast.success("Education entry updated.");
-      resetEducationDraft();
-      return;
-    }
-
-    const newEntry: EducationEntry = {
-      id: `edu-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`,
-      degree: educationDraft.degree.trim(),
-      institution: educationDraft.institution.trim(),
-      graduationYear: educationDraft.graduationYear.trim(),
-    };
-
-    setEducationList((prev) => [...prev, newEntry]);
-    toast.success("Education entry added.");
-    resetEducationDraft();
-  };
-
-  const editEducationEntry = (entry: EducationEntry) => {
-    setEditingEducationId(entry.id);
-    setEducationDraft({
-      degree: entry.degree,
-      institution: entry.institution,
-      graduationYear: entry.graduationYear,
-    });
-  };
-
-  const deleteEducationEntry = (entryId: string) => {
-    setEducationList((prev) => prev.filter((item) => item.id !== entryId));
-    if (editingEducationId === entryId) {
-      resetEducationDraft();
-    }
-    toast.info("Education entry removed.");
-  };
-
-  const handleResumeSelect = (file: File | null) => {
-    if (!file) {
-      setResume(null);
-      return;
-    }
-
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) {
-      toast.error("Please upload resume in PDF format.");
-      return;
-    }
-
+    clearIssue("resume");
     setResume(file);
-  };
+  }
 
-  const validateCurrentStep = (step: WizardStep) => {
-    if (step === 1) {
-      if (!fullName.trim()) {
-        toast.error("Full name is required.");
-        return false;
-      }
-      if (!gender) {
-        toast.error("Please select gender.");
-        return false;
-      }
-      return true;
-    }
+  function resetEntry() {
+    setEntry(blankEducation);
+    setEditIndex(-1);
+    setErrors({});
+  }
 
-    if (step === 2) {
-      if (!email.trim()) {
-        toast.error("Email is required.");
-        return false;
-      }
-      return true;
-    }
-
-    if (!resume) {
-      toast.error("Please upload resume for verification.");
-      return false;
-    }
+  function saveEducation() {
+    const issues: Errors = {};
+    if (!entry.degree.trim()) issues.degree = "Enter your degree or qualification.";
+    if (!entry.institution.trim()) issues.institution = "Enter the institution name.";
+    if (!/^\d{4}$/.test(entry.year)) issues.year = "Enter a four-digit year.";
+    if (!showErrors(issues)) return false;
+    const saved = { degree: entry.degree.trim(), institution: entry.institution.trim(), year: entry.year };
+    setEducation(prev => editIndex < 0 ? [...prev, saved] : prev.map((v, i) => i === editIndex ? saved : v));
+    resetEntry();
     return true;
-  };
+  }
 
-  const goToNextStep = () => {
-    if (!validateCurrentStep(currentStep)) {
-      return;
-    }
-
-    setCurrentStep((prev) => {
-      if (prev >= 3) {
-        return 3;
+  function go(next: number) {
+    if (submitting || next === step) return;
+    if (next > step) {
+      const issues: Errors = {};
+      if (step === 0) {
+        if (!details.fullName.trim()) issues.fullName = "Enter your full name.";
+        if (!details.email.trim() || form.current?.querySelector<HTMLInputElement>('[name="email"]')?.validity.typeMismatch)
+          issues.email = "Enter a valid email address.";
+        if (!gender) issues.gender = "Select a gender or choose “Prefer not to say”.";
+        const date = form.current?.querySelector<HTMLInputElement>('[name="dob"]');
+        if (date && !date.validity.valid) issues.dob = "Use a valid date of birth in the past.";
       }
-      return (prev + 1) as WizardStep;
-    });
-  };
-
-  const goToPreviousStep = () => {
-    setCurrentStep((prev) => {
-      if (prev <= 1) {
-        return 1;
-      }
-      return (prev - 1) as WizardStep;
-    });
-  };
-
-  const clearFormAfterSubmit = () => {
-    setCurrentStep(1);
-    setFullName("");
-    setDob("");
-    setGender("");
-    setEmail("");
-    setPhone("");
-    setLocation("");
-    setTotalExperience("");
-    setCurrentCompany("");
-    setLinkedinUrl("");
-    setPortfolioUrl("");
-    setEducationList([]);
-    resetEducationDraft();
-    setProfessionalSummary("");
-    setResume(null);
-    setProfilePhoto(null);
-    if (profilePhotoInputRef.current) {
-      profilePhotoInputRef.current.value = "";
+      if (step === 2 && (editIndex >= 0 || Object.values(entry).some(Boolean)) && !saveEducation()) return;
+      if (step === 3 && !resume) issues.resume = "Attach your résumé as a PDF.";
+      if (!showErrors(issues)) return;
     }
-  };
+    visited.current = true;
+    // An unfinished education edit must be revisited before returning to review.
+    const pendingEducation = step === 2 && next < step && (editIndex >= 0 || Object.values(entry).some(Boolean));
+    setFurthest(pendingEducation ? step : Math.max(furthest, next));
+    setStep(next);
+    setErrors({});
+    setError("");
+  }
 
-  const onSubmit = async () => {
-    if (!job) {
+  async function advance(event: FormEvent) {
+    event.preventDefault();
+    if (submitting) return;
+    if (step < reviewStep) {
+      go(editingReview ? reviewStep : step + 1);
       return;
     }
-
-    if (!validateCurrentStep(3)) {
-      return;
-    }
-
-    const metadataSummaryParts = [
-      professionalSummary.trim(),
-      dob ? `DOB: ${dob}` : "",
-      gender ? `Gender: ${gender}` : "",
-    ].filter(Boolean);
-
-    const combinedSummary = metadataSummaryParts.join("\n");
-
+    if (!job || !resume || !gender) return;
     setSubmitting(true);
+    setError("");
     try {
-      await submitJobApplication(job.applySlug, {
-        fullName: fullName.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phone.trim(),
-        location: location.trim(),
-        totalExperience: totalExperience.trim(),
-        currentCompany: currentCompany.trim(),
-        linkedinUrl: linkedinUrl.trim(),
-        portfolioUrl: portfolioUrl.trim(),
-        education: getEducationAsString(),
-        professionalSummary: combinedSummary,
-        resume: resume as File,
-        profilePhoto,
-      });
-      setSubmittedCandidateName(fullName.trim());
-      setIsSubmitted(true);
-      toast.success("Application submitted successfully.");
-      clearFormAfterSubmit();
-    } catch (error) {
-      const detail =
-        typeof error === "object" &&
-        error !== null &&
-        "response" in error &&
-        typeof (error as { response?: { data?: { detail?: string } } }).response?.data
-          ?.detail === "string"
-          ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail
-          : undefined;
-
-      toast.error(detail || "Unable to submit application right now.");
+      if (!preview) {
+        await submitJobApplication(job.applySlug, {
+          fullName: details.fullName.trim(), gender, dateOfBirth: details.dob,
+          email: details.email.trim().toLowerCase(), phone: details.phone.trim(),
+          location: details.location.trim(), currentCompany: details.company.trim(),
+          totalExperience: details.experience.trim(), linkedinUrl: details.linkedin.trim(),
+          portfolioUrl: details.portfolio.trim(), professionalSummary: details.summary.trim(),
+          education: JSON.stringify(education.map(v => `${v.degree} - ${v.institution} (${v.year})`)),
+          resume,
+        });
+      }
+      setSubmitted(true);
+    } catch (requestError) {
+      const message = isAxiosError<{ detail?: unknown }>(requestError) ? requestError.response?.data?.detail : undefined;
+      setError(typeof message === "string" ? message : "Your application could not be submitted. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100">
-        <Loader2 className="size-6 animate-spin text-slate-700" />
-      </div>
-    );
   }
 
-  if (!job) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-        <Card className="w-full max-w-xl border-slate-200 bg-white">
-          <CardHeader>
-            <CardTitle>Link Not Valid</CardTitle>
-            <CardDescription>This apply link is invalid or no longer active.</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-    );
-  }
-
-  const formatRoleTitle = (role: string) => {
-    const trimmed = role.trim();
-    if (!trimmed) {
-      return role;
-    }
-
-    if (trimmed.length <= 4) {
-      return trimmed.toUpperCase();
-    }
-
-    return trimmed
-      .split(/\s+/)
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(" ");
-  };
-
-  const roleDisplayName = formatRoleTitle(job.title);
-
-  if (isSubmitted) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#fff7ed_0%,#f8fafc_38%,#f1f5f9_100%)] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-4xl">
-          <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="bg-slate-900 px-5 py-3">
-              <p className="text-sm font-semibold tracking-wide text-white">Job Application Portal</p>
-            </div>
-            <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">You applied for</p>
-                <h1 className="mt-1 text-2xl font-bold text-slate-900">{roleDisplayName}</h1>
-              </div>
-              <div className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-4 py-1.5 text-sm font-semibold text-blue-700">
-                Role: {roleDisplayName}
-              </div>
-            </div>
-          </div>
-
-          <Card className="border-slate-200 bg-white shadow-[0_20px_65px_-42px_rgba(15,23,42,0.42)]">
-            <CardContent className="px-6 py-10 text-center sm:px-10">
-              <div className="mx-auto mb-4 inline-flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="size-7" />
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900">Thank You For Applying</h2>
-              <p className="mt-2 text-slate-600">
-                {submittedCandidateName ? `${submittedCandidateName}, your application has been submitted successfully.` : "Your application has been submitted successfully."}
-              </p>
-              <p className="mt-1 text-sm text-slate-500">Our HR team will review your profile and contact you if shortlisted.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-
-  const currentStepLabel = STEP_LABELS.find((step) => step.id === currentStep)?.title ?? "";
+  const reviewRows = [
+    [details.fullName, details.email, details.phone, details.location, gender && genderLabels[gender], details.dob && "Born " + details.dob],
+    [details.company, details.experience && "Years of experience · " + details.experience, details.linkedin, details.portfolio],
+    education.map(item => `${item.degree} · ${item.institution} (${item.year})`),
+    [resume?.name, details.summary],
+  ];
+  const errorCount = Object.values(errors).filter(Boolean).length;
+  const action = step === reviewStep
+    ? preview ? "Finish preview" : "Submit application"
+    : editingReview ? "Return to review" : "Continue";
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#fff7ed_0%,#f8fafc_38%,#f1f5f9_100%)] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="bg-slate-900 px-5 py-3">
-            <p className="text-sm font-semibold tracking-wide text-white">Job Application Portal</p>
-          </div>
-          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">You are applying for</p>
-              <h1 className="mt-1 text-2xl font-bold text-slate-900">{roleDisplayName}</h1>
-            </div>
-            <div className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-4 py-1.5 text-sm font-semibold text-blue-700">
-              Role: {roleDisplayName}
-            </div>
-          </div>
+    <main className="ja-page">
+      <a href="#ja-form" className="ja-skip">Skip to application</a>
+      <header className="ja-mast">
+        <div>
+          <span className="ja-brand"><DeskMark />HireFlow</span>
+          <span className="ja-context">{preview ? "Application preview" : "Candidate application"}</span>
+          <ApplicationHelp />
         </div>
+      </header>
+      <div className="ja-body">
+        {loading || !job || submitted ? (
+          <section className="ja-state" role="status" id="ja-form">
+            {loading ? <Loader2 className="animate-spin" /> : !job ? <FileText /> : <CheckCheck />}
+            <h1 tabIndex={-1} ref={heading}>
+              {loading ? "Opening application…" : !job ? "Application unavailable"
+                : preview ? "Preview complete" : "Application received"}
+            </h1>
+            {!loading && (!job ? (
+              <>
+                <p>Check your connection and try again. If the role has closed, contact the hiring team.</p>
+                <button className="ja-next" onClick={() => { setLoading(true); setRetry(retry + 1); }}>Try again</button>
+              </>
+            ) : (
+              <>
+                <p>{preview ? "You completed the preview for " : "Thank you, " + details.fullName.trim() + ". We received your application for "}
+                  <strong>{job.title}</strong>.{preview && " No application was sent."}</p>
+                <a className="ja-next" href="/">Return to HireFlow <ArrowRight /></a>
+              </>
+            ))}
+          </section>
+        ) : (
+          <div className="ja-sheet">
+            <aside className="ja-role">
+              <div className="ja-role-copy">
+                <p className="ja-kicker">Applying for</p>
+                <h1>{job.title}</h1>
+                {(job.location || job.workType) && (
+                  <div className="ja-meta">
+                    {job.location && <span><MapPin />{job.location}</span>}
+                    {job.workType && <span><BriefcaseBusiness />{job.workType}</span>}
+                  </div>
+                )}
+                {job.jdFileUrl && /^(https?:\/\/|\/[^/])/i.test(job.jdFileUrl) && (
+                  <a className="ja-jd" href={job.jdFileUrl} target="_blank" rel="noopener noreferrer">
+                    View job description <ArrowUpRight size={15} />
+                  </a>
+                )}
+              </div>
+              <nav className="ja-steps" aria-label="Application steps">
+                {steps.map(({ label, icon: Icon }, i) => (
+                  <button key={label} type="button" aria-label={label}
+                    aria-current={i === step ? "step" : undefined} data-done={i < step}
+                    disabled={i > furthest || submitting} onClick={() => go(i)}>
+                    <span>{i < step ? <Check /> : <Icon />}</span>
+                    <b>{label}</b>
+                  </button>
+                ))}
+              </nav>
+              <div className="ja-scenery" aria-hidden="true" />
+            </aside>
 
-        <Card className="border-slate-200 bg-white shadow-[0_20px_65px_-42px_rgba(15,23,42,0.42)]">
-          <CardHeader>
-            <CardTitle className="text-xl sm:text-2xl text-slate-900">{currentStepLabel}</CardTitle>
-            <CardDescription className="text-xs sm:text-sm">
-              Step {currentStep} of {STEP_LABELS.length}. Complete the guided details and continue.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6 px-3 sm:px-6">
-            <div className="flex justify-center gap-4 sm:gap-6">
-                {STEP_LABELS.map((step, index) => {
-                  const isActive = currentStep === step.id;
-                  const isCompleted = currentStep > step.id;
-                  const isLast = index === STEP_LABELS.length - 1;
-
-                  return (
-                    <div key={step.id} className="flex shrink-0 items-center gap-2 sm:gap-2">
-                      <div className="flex flex-col items-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex size-5 sm:size-6 items-center justify-center rounded-full border text-[9px] sm:text-[11px] font-semibold transition ${
-                            isActive
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : isCompleted
-                                ? "border-slate-900 bg-slate-900 text-white"
-                                : "border-slate-300 bg-slate-100 text-slate-500"
-                          }`}
-                        >
-                          {step.id}
-                        </span>
-                        <span className="mt-1 sm:mt-2 text-center text-[10px] sm:text-xs font-medium text-slate-700 leading-tight">{step.title}</span>
+            <form className="ja-form" id="ja-form" noValidate ref={form} onSubmit={advance} aria-busy={submitting}>
+              <div className="ja-progress">
+                <span className="ja-kicker">Step {step + 1} of {steps.length}</span>
+                <span aria-hidden="true">{steps.map(({ label }, i) => <i key={label} data-filled={i <= step} />)}</span>
+              </div>
+              <div className="ja-step" key={step}>
+                <h2 tabIndex={-1} ref={heading}>{steps[step].label}</h2>
+                <p className="ja-hint">{steps[step].hint}</p>
+                {step === 0 && (
+                  <div className="ja-grid">
+                    {field("fullName", "Full name", "Enter your full name", UserRound, "text", "name")}
+                    {field("email", "Email address", "you@example.com", Mail, "email", "email")}
+                    {field("phone", "Phone number", "Enter phone number", Phone, "tel", "tel")}
+                    {field("location", "Current location", "City, country", MapPin, "text", "address-level2")}
+                    <GenderField application value={gender} error={errors.gender} onChange={value => {
+                      setGender(value);
+                      clearIssue("gender");
+                    }} />
+                    {field("dob", "Date of birth", "", undefined, "date", "bday")}
+                  </div>
+                )}
+                {step === 1 && (
+                  <div className="ja-grid ja-stack">
+                    {field("company", "Current company or school", "Company or institution name", Building2, "text", "organization")}
+                    {field("experience", "Years of experience", "For example, 2.5", BriefcaseBusiness)}
+                    {field("linkedin", "LinkedIn profile", "linkedin.com/in/your-name", Link2, "url")}
+                    {field("portfolio", "Portfolio website", "Link to your work", Globe, "url", "url")}
+                  </div>
+                )}
+                {step === 2 && (
+                  <>
+                    <div className="ja-grid">
+                      {(["degree", "institution", "year"] as const).map((key, i) => (
+                        <label className={"ja-field" + (i < 2 ? " ja-wide" : "")} key={key}>
+                          <span>{["Degree or qualification", "Institution", "Graduation year"][i]}</span>
+                          <span className="ja-input">
+                            {i === 0 ? <GraduationCap /> : i === 1 ? <Building2 /> : null}
+                            <input name={key} inputMode={i === 2 ? "numeric" : "text"} maxLength={i === 2 ? 4 : undefined}
+                              placeholder={["Degree or certification", "School or university", "YYYY"][i]}
+                              aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `ja-${key}-error` : undefined}
+                              value={entry[key]} onChange={e => {
+                                setEntry({ ...entry, [key]: e.target.value });
+                                clearIssue(key);
+                              }} />
+                          </span>
+                          <ErrorText name={key} error={errors[key]} />
+                        </label>
+                      ))}
+                      <div className="ja-add">
+                        <button type="button" className="ja-secondary" onClick={saveEducation}>
+                          {editIndex < 0 ? <Plus /> : <Check />}{editIndex < 0 ? "Add entry" : "Save entry"}
+                        </button>
+                        {(editIndex >= 0 || Object.values(entry).some(Boolean)) && <button type="button" className="ja-link" onClick={resetEntry}>Cancel</button>}
                       </div>
-
-                      {!isLast ? (
-                        <span
-                          className={`block h-[2px] w-4 sm:w-8 rounded-full transition flex-shrink-0 ${
-                            isCompleted ? "bg-slate-900" : "bg-slate-300"
-                          }`}
-                        />
-                      ) : null}
                     </div>
-                  );
-                })}
-            </div>
-            {currentStep === 1 ? (
-              <div className="space-y-6 sm:space-y-8">
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-10 lg:items-start">
-                  <div className="space-y-2 lg:col-span-3">
-                    <Label className={fieldLabelClass}>Add Photo</Label>
-                    <input
-                      ref={profilePhotoInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => setProfilePhoto(e.target.files?.[0] ?? null)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => profilePhotoInputRef.current?.click()}
-                      className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-blue-300 bg-blue-50 text-blue-600 transition hover:bg-blue-100"
-                    >
-                      {profilePhotoPreviewUrl ? (
-                        <img
-                          src={profilePhotoPreviewUrl}
-                          alt="Selected profile preview"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <Camera className="size-7" />
-                      )}
-                    </button>
-                    <p className="truncate text-xs text-slate-500">{profilePhoto?.name || "JPG/PNG"}</p>
-                  </div>
-
-                  <div className="space-y-2 lg:col-span-7">
-                    <Label className={fieldLabelClass}>Full Name *</Label>
-                    <Input
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Enter your full name"
-                      className={inputFocusClass}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label className={fieldLabelClass}>Current Company / Student</Label>
-                    <Input
-                      value={currentCompany}
-                      onChange={(e) => setCurrentCompany(e.target.value)}
-                      placeholder="Enter company name or Student"
-                      className={inputFocusClass}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className={fieldLabelClass}>Years of Experience</Label>
-                    <Input
-                      value={totalExperience}
-                      onChange={(e) => setTotalExperience(e.target.value)}
-                      placeholder="Enter years of experience (0 if fresher)"
-                      className={inputFocusClass}
-                    />
-                    <p className="text-xs text-slate-500">Use 0 if you are a fresher.</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label className={fieldLabelClass}>Date of Birth</Label>
-                    <Input
-                      type="date"
-                      value={dob}
-                      onChange={(e) => setDob(e.target.value)}
-                      className={`${inputFocusClass} calendar-icon-black`}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className={fieldLabelClass}>Gender *</Label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
-                      {GENDER_OPTIONS.map((option) => {
-                        const isSelected = gender === option.value;
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() => setGender(option.value)}
-                            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm transition ${
-                              isSelected
-                                ? "border-blue-400 bg-blue-50 text-blue-700"
-                                : "border-slate-200 bg-white text-slate-600 hover:border-blue-200"
-                            }`}
-                          >
-                            <span
-                              className={`inline-flex size-3 sm:size-4 items-center justify-center rounded-full border ${
-                                isSelected
-                                    ? "border-blue-600 bg-blue-600 text-white"
-                                  : "border-slate-300 text-transparent"
-                              }`}
-                            >
-                              <Check className="size-2 sm:size-3" />
-                            </span>
-                            {option.label}
+                    <div className="ja-records" aria-live="polite">
+                      {education.map((item, i) => (
+                        <div key={i} className="ja-record">
+                          <div><b>{item.degree}</b><p>{item.institution} · {item.year}</p></div>
+                          <button type="button" aria-label={`Edit ${item.degree}`} disabled={editIndex !== -1 || Object.values(entry).some(Boolean)}
+                            onClick={() => { setEntry(item); setEditIndex(i); form.current?.querySelector<HTMLInputElement>('[name="degree"]')?.focus(); }}>
+                            <Pencil />
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-base font-semibold text-slate-700">Education</Label>
-                    {isEditingEducation ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-8 border-slate-300 text-slate-700"
-                        onClick={resetEducationDraft}
-                      >
-                        Cancel Edit
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label className={fieldLabelClass}>Degree</Label>
-                        <Input
-                          value={educationDraft.degree}
-                          onChange={(e) => setEducationDraft((prev) => ({ ...prev, degree: e.target.value }))}
-                          placeholder="Enter degree"
-                          className={inputFocusClass}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className={fieldLabelClass}>Institution</Label>
-                        <Input
-                          value={educationDraft.institution}
-                          onChange={(e) => setEducationDraft((prev) => ({ ...prev, institution: e.target.value }))}
-                          placeholder="Enter institution"
-                          className={inputFocusClass}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className={fieldLabelClass}>Graduation Year</Label>
-                        <Input
-                          value={educationDraft.graduationYear}
-                          onChange={(e) => setEducationDraft((prev) => ({ ...prev, graduationYear: e.target.value }))}
-                          placeholder="Enter year"
-                          className={inputFocusClass}
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      className="mt-3 bg-blue-600 text-white hover:bg-blue-700"
-                      onClick={saveEducationEntry}
-                    >
-                      <Plus className="mr-1 size-4" /> {isEditingEducation ? "Update Education" : "Add Education"}
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {educationList.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-sm text-slate-500">
-                        No education entries added yet.
-                      </p>
-                    ) : null}
-
-                    {educationList.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">{entry.degree}</p>
-                          <p className="truncate text-xs text-slate-600">
-                            {entry.institution} - {entry.graduationYear}
-                          </p>
+                          <button type="button" aria-label={`Delete ${item.degree}`} onClick={() => {
+                            setEducation(education.filter((_, index) => i !== index));
+                            if (editIndex === i) resetEntry();
+                            if (editIndex > i) setEditIndex(editIndex - 1);
+                          }}><Trash2 /></button>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => editEducationEntry(entry)}
-                            className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            <Pencil className="size-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteEducationEntry(entry.id)}
-                            className="rounded p-1 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {step === 3 && (
+                  <div className="ja-grid ja-stack">
+                    <div>
+                      <label className="ja-drop" data-active={dragging}
+                        onDragOver={e => { e.preventDefault(); setDragging(true); }}
+                        onDragLeave={() => setDragging(false)}
+                        onDrop={e => { e.preventDefault(); setDragging(false); selectResume(e.dataTransfer.files[0]); }}>
+                        <input aria-label="Upload PDF résumé" type="file" name="resume" accept=".pdf,application/pdf"
+                          aria-invalid={!!errors.resume} aria-describedby={errors.resume ? "ja-resume-error" : undefined}
+                          onChange={e => { selectResume(e.target.files?.[0]); e.target.value = ""; }} />
+                        {resume ? <FileText /> : <CloudUpload />}
+                        <b>{resume ? resume.name : "Choose a PDF or drop it here"}</b>
+                        <span>{resume ? `${Math.ceil(resume.size / 1024)} KB · Choose a different PDF` : "PDF résumé required"}</span>
+                      </label>
+                      <ErrorText name="resume" error={errors.resume} />
+                      {resume && <button className="ja-link" type="button" onClick={() => {
+                        setResume(null);
+                        clearIssue("resume");
+                        setFurthest(step);
+                      }}><X /> Remove file</button>}
+                    </div>
+                    <label className="ja-field">
+                      <span>Professional summary <small>(optional)</small></span>
+                      <textarea rows={4} placeholder="What would you like the hiring team to know about you?"
+                        value={details.summary} onChange={e => setDetails({ ...details, summary: e.target.value })} />
+                    </label>
+                  </div>
+                )}
+                {step === reviewStep && (
+                  <div className="ja-review">
+                    {reviewRows.map((values, i) => (
+                      <div className="ja-review-row" key={steps[i].label}>
+                        {i === 0 && <CandidatePortrait name={details.fullName} gender={gender || null} />}
+                        <div>
+                          <h3>{steps[i].label}</h3>
+                          {values.some(Boolean) ? values.map((value, key) => value && <p key={key}>{value}</p>) : <p>Not provided</p>}
                         </div>
+                        <button className="ja-link" type="button" disabled={submitting}
+                          aria-label={`Edit ${steps[i].label}`} onClick={() => go(i)}><Pencil /> Edit</button>
                       </div>
                     ))}
                   </div>
-                </div>
+                )}
               </div>
-            ) : null}
-
-            {currentStep === 2 ? (
-              <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2">
-                <div className="space-y-2 sm:col-span-2">
-                  <Label className={fieldLabelClass}>Email *</Label>
-                  <Input
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email address"
-                    className={inputFocusClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className={fieldLabelClass}>Phone</Label>
-                  <Input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Enter your phone number"
-                    className={inputFocusClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className={fieldLabelClass}>Location</Label>
-                  <Input
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Enter city and country"
-                    className={inputFocusClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className={fieldLabelClass}>LinkedIn URL</Label>
-                  <Input
-                    value={linkedinUrl}
-                    onChange={(e) => setLinkedinUrl(e.target.value)}
-                    placeholder="Enter LinkedIn profile URL"
-                    className={inputFocusClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className={fieldLabelClass}>Portfolio URL</Label>
-                  <Input
-                    value={portfolioUrl}
-                    onChange={(e) => setPortfolioUrl(e.target.value)}
-                    placeholder="Enter portfolio URL"
-                    className={inputFocusClass}
-                  />
-                </div>
-              </div>
-            ) : null}
-
-            {currentStep === 3 ? (
-              <div className="space-y-6 sm:space-y-8">
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label className={fieldLabelClass}>Resume *</Label>
-                    <input
-                      ref={resumeInputRef}
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      className="hidden"
-                      onChange={(e) => handleResumeSelect(e.target.files?.[0] ?? null)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => resumeInputRef.current?.click()}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsResumeDragActive(true);
-                      }}
-                      onDragLeave={() => setIsResumeDragActive(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setIsResumeDragActive(false);
-                        handleResumeSelect(e.dataTransfer.files?.[0] ?? null);
-                      }}
-                      className={`w-full rounded-xl border-2 border-dashed px-4 py-6 text-left transition ${
-                        isResumeDragActive
-                          ? "border-blue-400 bg-blue-50"
-                          : "border-slate-300 bg-white hover:border-blue-300 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex size-9 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                          <Upload className="size-4" />
-                        </span>
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">Click to upload or drag and drop</p>
-                          <p className="text-xs text-slate-500">Your Resume (PDF)</p>
-                        </div>
-                      </div>
-                    </button>
-                    <p className="text-xs text-slate-500">{resume ? `Selected: ${resume.name}` : "No file selected"}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label className={fieldLabelClass}>Professional Summary</Label>
-                  <Textarea
-                    value={professionalSummary}
-                    onChange={(e) => setProfessionalSummary(e.target.value)}
-                    placeholder="Enter a concise professional summary"
-                    rows={4}
-                    className={`${inputFocusClass} !bg-white`}
-                  />
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-sm font-semibold text-slate-700">Review Snapshot</p>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <p><span className="text-sm text-slate-500">Name:</span> <span className="font-semibold text-slate-900">{fullName || "-"}</span></p>
-                    <p><span className="text-sm text-slate-500">Email:</span> <span className="font-semibold text-slate-900">{email || "-"}</span></p>
-                    <p><span className="text-sm text-slate-500">Gender:</span> <span className="font-semibold text-slate-900">{gender || "-"}</span></p>
-                    <p><span className="text-sm text-slate-500">Education Entries:</span> <span className="font-semibold text-slate-900">{educationList.length}</span></p>
-                    <p><span className="text-sm text-slate-500">Resume:</span> <span className="font-semibold text-slate-900">{resume?.name || "Not uploaded"}</span></p>
-                    <p><span className="text-sm text-slate-500">Photo:</span> <span className="font-semibold text-slate-900">{profilePhoto?.name || "Not uploaded"}</span></p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={goToPreviousStep}
-                disabled={currentStep === 1 || submitting}
-                className="w-full sm:w-auto border-slate-300 text-slate-700 text-sm sm:text-base"
-              >
-                <ChevronLeft className="mr-1 size-4" /> Previous
-              </Button>
-
-              {currentStep < 3 ? (
-                <Button type="button" onClick={goToNextStep} className="w-full sm:w-auto bg-blue-600 text-white hover:bg-blue-700 text-sm sm:text-base">
-                  Next <ChevronRight className="ml-1 size-4" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={onSubmit}
-                  disabled={submitting}
-                  className="w-full sm:w-auto bg-blue-600 text-white hover:bg-blue-700 text-sm sm:text-base"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" /> Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="mr-2 size-4" /> Submit Application
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+              {errorCount > 0 && <p className="sr-only" role="alert">{errorCount} {errorCount === 1 ? "field needs" : "fields need"} attention.</p>}
+              {error && <p role="alert" className="ja-error">{error}</p>}
+              <footer>
+                {step === 0 ? <span className="ja-legend"><Required /> Required fields</span> :
+                  <button className="ja-back" type="button" disabled={submitting} onClick={() => go(step - 1)}><ArrowLeft /> Back</button>}
+                <button type="submit" className="ja-next" disabled={submitting}>
+                  {submitting ? <><Loader2 className="animate-spin" />Submitting…</> : <>{action}<ArrowRight /></>}
+                </button>
+              </footer>
+            </form>
+          </div>
+        )}
+        {job && !submitted && <p className="ja-note"><LockKeyhole />{preview ? "Preview only. No application will be sent." : "Your details are shared with the hiring team only when you submit."}</p>}
       </div>
-    </div>
+    </main>
   );
 }

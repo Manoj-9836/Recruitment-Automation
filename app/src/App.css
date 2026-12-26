@@ -1,5 +1,88 @@
 /* App-specific styles */
 
+.confirm-dialog[data-slot="alert-dialog-content"] {
+  border-color: #d8d3c7;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #292a2e;
+  box-shadow: 0 20px 60px #17191f35;
+}
+
+.confirm-dialog .confirm-dialog__header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 13px;
+  text-align: left;
+}
+
+.confirm-dialog__icon {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: #f7e8e5;
+  color: #ad4742;
+}
+
+.confirm-dialog__icon[data-tone="primary"] {
+  background: #e8eee8;
+  color: #3b634e;
+}
+
+.confirm-dialog .confirm-dialog__title {
+  margin: 1px 0 5px;
+  color: #292a2e;
+  font-size: 17px;
+}
+
+.confirm-dialog .confirm-dialog__description {
+  color: #68675f;
+  line-height: 1.5;
+}
+
+.confirm-dialog .confirm-dialog__footer {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.confirm-dialog__button {
+  min-height: 37px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 650;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.confirm-dialog__cancel {
+  border-color: #d1cec4;
+  background: #fff;
+  color: #353631;
+}
+
+.confirm-dialog__cancel:hover {
+  background: #f3f1e9;
+}
+
+.confirm-dialog__confirm {
+  background: #293a31;
+  color: #fff;
+}
+
+.confirm-dialog__confirm[data-tone="danger"] {
+  background: #a63e42;
+}
+
+.confirm-dialog__confirm:hover {
+  filter: brightness(.92);
+}
+
 /* Smooth scroll behavior */
 html {
   scroll-behavior: smooth;
@@ -21,57 +104,6 @@ html {
   -webkit-text-fill-color: #111827 !important;
   caret-color: #111827;
   border-color: #d1d5db !important;
-}
-
-/* Subtle scrollbar for candidate applied-jobs panel */
-.candidate-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
-}
-
-.candidate-scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
-.candidate-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.candidate-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-
-.candidate-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
-}
-
-/* Light scrollbar for HR candidate details modal panels */
-.modal-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
-  scrollbar-gutter: stable;
-}
-
-.modal-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.modal-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.modal-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-
-.modal-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
 }
 
 /* ATS slider in create-job modal */
@@ -104,7 +136,7 @@ html {
 
 /* Focus styles */
 *:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline: 2px solid #52836b;
   outline-offset: 2px;
 }
 

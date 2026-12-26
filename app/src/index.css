@@ -2,153 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Hide the chrome while keeping native scrolling and focus navigation. */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar,
+[data-slot="scroll-area-scrollbar"],
+.monaco-scrollable-element > .scrollbar {
+  display: none !important;
+}
+
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --radius: 0.5rem;
+    color-scheme: light;
+    --background: 48 9% 82%;
+    --foreground: 233 9% 18%;
+    --card: 60 26% 98%;
+    --card-foreground: 233 9% 18%;
+    --popover: 60 26% 98%;
+    --popover-foreground: 233 9% 18%;
+    --primary: 233 9% 18%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 55 12% 89%;
+    --secondary-foreground: 233 9% 18%;
+    --muted: 51 14% 92%;
+    --muted-foreground: 70 4% 36%;
+    --accent: 54 13% 89%;
+    --accent-foreground: 233 9% 18%;
+    --destructive: 357 44% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 53 9% 81%;
+    --input: 53 9% 76%;
+    --ring: 150 20% 38%;
+    --radius: .4rem;
   }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-  }
-}
-
-@layer base {
-  * {
-    border-color: hsl(var(--border));
-  }
-  html {
-    scroll-behavior: smooth;
-  }
+  * { border-color: hsl(var(--border)); }
   body {
-    background-color: hsl(var(--background));
+    margin: 0;
+    background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: 'Lexend', sans-serif;
+    font-family: "DM Sans", "Segoe UI", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: 'Overpass', sans-serif;
-  }
+  button, input, select, textarea { font: inherit; }
 }
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
-}
-
-::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.3);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
-}
-
-/* LeetCode heatmap colors */
-.leetcode-empty {
-  background-color: #2d333b;
-}
-
-.leetcode-level-1 {
-  background-color: #0e4429;
-}
-
-.leetcode-level-2 {
-  background-color: #006d32;
-}
-
-.leetcode-level-3 {
-  background-color: #26a641;
-}
-
-.leetcode-level-4 {
-  background-color: #39d353;
-}
-
-/* Animation utilities */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes glow {
-  0%, 100% {
-    box-shadow: 0 0 20px rgba(57, 211, 83, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 40px rgba(57, 211, 83, 0.6);
-  }
-}
-
-.animate-glow {
-  animation: glow 2s ease-in-out infinite;
-}
-
-/* Gradient text */
-.gradient-text {
-  background: linear-gradient(135deg, hsl(var(--foreground)) 0%, hsl(var(--muted-foreground)) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Glass effect */
-.glass {
-  background: hsl(var(--background) / 0.05);
-  backdrop-filter: blur(10px);
-  border: 1px solid hsl(var(--border) / 0.1);
-}
+::selection { color: #202521; background: #d2dfcf; }

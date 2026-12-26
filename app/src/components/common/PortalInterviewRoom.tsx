@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, Clock3, Maximize2, Mic, PhoneOff, ShieldAlert, Video } from "lucide-react";
 import type { InterviewMeeting } from "@/types/recruitment";
+import { getAccessToken, interviewSocketUrl, startInterviewMeeting, completeInterviewMeeting } from "@/lib/api";
 
 type PortalInterviewRoomProps = {
   meeting: InterviewMeeting;
@@ -8,12 +9,7 @@ type PortalInterviewRoomProps = {
   talkingPoints: string[];
   onClose: () => void;
   onFullscreenWarning: () => void;
-  onComplete: (payload: {
-    confidenceScore: number;
-    eyeContactScore: number;
-    finalScore: number;
-    notes: string;
-  }) => void;
+
 };
 
 export default function PortalInterviewRoom({
@@ -22,16 +18,18 @@ export default function PortalInterviewRoom({
   talkingPoints,
   onClose,
   onFullscreenWarning,
-  onComplete,
 }: PortalInterviewRoomProps) {
   const DEBUG_SIGNALING = import.meta.env.DEV;
 
+  const [joinError,setJoinError]=useState("");
+  const [joining,setJoining]=useState(false);
+  const [signalError,setSignalError]=useState("");
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;mediaRef.current?.getTracks().forEach(t=>t.stop());};},[]);
   const [started, setStarted] = useState(false);
   const [warnings, setWarnings] = useState(0);
   const [notes, setNotes] = useState("");
-  const [remainingSeconds, setRemainingSeconds] = useState(30 * 60);
-  const [confidenceSamples, setConfidenceSamples] = useState<number[]>([]);
-  const [eyeContactSamples, setEyeContactSamples] = useState<number[]>([]);
+  const [remainingSeconds, setRemainingSeconds] = useState(()=>Math.max(0,Math.round((Date.parse(meeting.endAt)-Date.parse(meeting.startAt))/1000)));
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [micEnabled, setMicEnabled] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -51,7 +49,7 @@ export default function PortalInterviewRoom({
   }, [DEBUG_SIGNALING]);
 
   useEffect(() => {
-    if (!started || participantType !== "candidate") {
+    if (!started) {
       return;
     }
 
@@ -61,21 +59,6 @@ export default function PortalInterviewRoom({
 
     return () => window.clearInterval(tick);
   }, [started, participantType]);
-
-  useEffect(() => {
-    if (!started) {
-      return;
-    }
-
-    const id = window.setInterval(() => {
-      const confidence = 70 + Math.random() * 26;
-      const eyeContact = 62 + Math.random() * 34;
-      setConfidenceSamples((prev) => [...prev.slice(-24), Number(confidence.toFixed(2))]);
-      setEyeContactSamples((prev) => [...prev.slice(-24), Number(eyeContact.toFixed(2))]);
-    }, 5000);
-
-    return () => window.clearInterval(id);
-  }, [started]);
 
   useEffect(() => {
     if (!started) {
@@ -98,27 +81,10 @@ export default function PortalInterviewRoom({
       return;
     }
 
-    const setupMedia = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        mediaRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-      } catch {
-        setCameraEnabled(false);
-      }
-    };
-
-    void setupMedia();
-
-    return () => {
-      if (mediaRef.current) {
-        mediaRef.current.getTracks().forEach((track) => track.stop());
-        mediaRef.current = null;
-      }
-    };
+    if (videoRef.current) {
+      videoRef.current.srcObject = mediaRef.current;
+      void videoRef.current.play().catch(()=>undefined);
+    }
   }, [started]);
 
   useEffect(() => {
@@ -142,19 +108,23 @@ export default function PortalInterviewRoom({
     offerSentRef.current = false;
     pendingCandidatesRef.current = [];
 
-    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(
-      `${protocol}://${window.location.hostname}:8000/api/v1/interviews/ws/${meeting.id}/${participantType}`,
-    );
+    const token = getAccessToken();
+    if (!token) {
+      setSignalError("Your session expired. Sign in again to join.");
+      return;
+    }
+    const ws = new WebSocket(interviewSocketUrl(meeting.id,participantType));
+    let active = true;
     wsRef.current = ws;
 
+    let relayServers: RTCIceServer[] = [];
     const createPeer = () => {
       if (peerRef.current) {
         return peerRef.current;
       }
 
       const pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...relayServers],
       });
 
       const stream = mediaRef.current;
@@ -229,15 +199,17 @@ export default function PortalInterviewRoom({
     };
 
     ws.onopen = () => {
+      ws.send(JSON.stringify({token}));
       logSignal("websocket open", { meetingId: meeting.id, participantType });
     };
 
     ws.onclose = (event) => {
+      if (active) setSignalError("The room connection closed. Leave the room and rejoin to reconnect.");
       logSignal("websocket close", { code: event.code, reason: event.reason });
     };
 
     ws.onerror = () => {
-      logSignal("websocket error");
+      if (active) setSignalError("Could not connect to the interview room. Leave and try joining again.");
     };
 
     ws.onmessage = async (event) => {
@@ -246,6 +218,7 @@ export default function PortalInterviewRoom({
           type?: string;
           role?: string;
           roles?: string[];
+          iceServers?: RTCIceServer[];
           payload?: {
             kind?: string;
             sdp?: string;
@@ -254,7 +227,17 @@ export default function PortalInterviewRoom({
           };
         };
 
+        if (data.type === "participant-left") {
+          peerRef.current?.close();
+          peerRef.current=null;
+          pendingCandidatesRef.current=[];
+          offerSentRef.current=false;
+          setRemoteConnected(false);
+          return;
+        }
+
         if (data.type === "participants") {
+          relayServers = data.iceServers ?? [];
           logSignal("ws participants", data.roles ?? []);
           if (participantType === "hr" && (data.roles ?? []).includes("candidate")) {
             await sendOffer();
@@ -320,6 +303,7 @@ export default function PortalInterviewRoom({
     };
 
     return () => {
+      active=false;
       ws.close();
       wsRef.current = null;
       if (peerRef.current) {
@@ -332,23 +316,6 @@ export default function PortalInterviewRoom({
     };
   }, [started, meeting.id, participantType, logSignal]);
 
-  const averageConfidence = useMemo(() => {
-    if (confidenceSamples.length === 0) return 0;
-    const sum = confidenceSamples.reduce((a, b) => a + b, 0);
-    return Number((sum / confidenceSamples.length).toFixed(2));
-  }, [confidenceSamples]);
-
-  const averageEyeContact = useMemo(() => {
-    if (eyeContactSamples.length === 0) return 0;
-    const sum = eyeContactSamples.reduce((a, b) => a + b, 0);
-    return Number((sum / eyeContactSamples.length).toFixed(2));
-  }, [eyeContactSamples]);
-
-  const finalScore = useMemo(() => {
-    const weighted = averageConfidence * 0.55 + averageEyeContact * 0.45;
-    return Number(weighted.toFixed(2));
-  }, [averageConfidence, averageEyeContact]);
-
   const isMeetingLive = (meeting.meetingStatus ?? "scheduled").toLowerCase() === "live";
 
   const formatTime = (seconds: number) => {
@@ -358,10 +325,22 @@ export default function PortalInterviewRoom({
   };
 
   const startRoom = async () => {
-    if (!document.fullscreenElement) {
-      await document.documentElement.requestFullscreen();
-    }
-    setStarted(true);
+    if (joining) return;
+    setJoining(true);
+    setJoinError("");
+    setSignalError("");
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+      if (!mounted.current) {stream.getTracks().forEach(track=>track.stop());return;}
+      mediaRef.current=stream;
+      if(participantType==="hr") await startInterviewMeeting(meeting.id);
+      if(mounted.current) setStarted(true);
+    } catch {
+      mediaRef.current?.getTracks().forEach(track=>track.stop());
+      if(mounted.current) setJoinError("Check room availability and allow fullscreen, camera and microphone access, then try again.");
+      if(document.fullscreenElement) void document.exitFullscreen().catch(()=>undefined);
+    } finally {if(mounted.current) setJoining(false);}
   };
 
   const leaveRoom = () => {
@@ -375,51 +354,50 @@ export default function PortalInterviewRoom({
     onClose();
   };
 
-  const completeRoom = () => {
-    onComplete({
-      confidenceScore: averageConfidence,
-      eyeContactScore: averageEyeContact,
-      finalScore,
-      notes,
-    });
-    leaveRoom();
+  const completeRoom = async () => {
+    if (joining) return;
+    setJoining(true);
+    try { await completeInterviewMeeting(meeting.id, notes); leaveRoom(); }
+    catch { setSignalError("Could not end the interview. Please try again."); }
+    finally { if(mounted.current) setJoining(false); }
   };
 
   return (
-    <div className="fixed inset-0 z-[120] bg-[#E5EDF1] text-[#1a3a4a]">
+    <div className="interview-room fixed inset-0 z-[120] bg-[#e8e7e0] text-[#292a31]">
       {!started ? (
         <div className="flex h-full items-center justify-center p-6">
-          <div className="w-full max-w-2xl rounded-3xl border border-[#96C2DB]/40 bg-white p-8 shadow-xl shadow-[#96C2DB]/20">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#2a6080]">Portal Interview Room</p>
-            <h2 className="mt-2 text-2xl font-bold text-[#1a3a4a]">
+          <div className="w-full max-w-2xl rounded-lg border border-[#a9ab9f]/40 bg-white p-8 shadow-xl shadow-[#a9ab9f]/20">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#52574e]">HireFlow interview room</p>
+            <h2 className="mt-2 text-2xl font-bold text-[#292a31]">
               {participantType === "candidate"
                 ? isMeetingLive
-                  ? "TR interviewer is ready"
+                  ? "Your interviewer is ready"
                   : "Waiting room"
                 : `${meeting.interviewType?.toUpperCase() || "TR"} interview is ready`}
             </h2>
-            <p className="mt-2 text-sm text-[#2a6080]/80">
+            <p className="mt-2 text-sm text-[#52574e]/80">
               {participantType === "candidate"
                 ? isMeetingLive
-                  ? "The interviewer has joined and questions are prepared. Join in fullscreen to continue."
-                  : "Please stay in this waiting room. You will be admitted when the interviewer joins and questions are generated."
+                  ? "The interviewer has opened the room. Join in fullscreen to continue."
+                  : "Please stay in this waiting room. You will be admitted when the interviewer starts the session."
                 : "Start in fullscreen mode. If fullscreen exits, HR gets an immediate warning."}
             </p>
-            <div className="mt-6 rounded-xl border border-[#96C2DB]/35 bg-[#E5EDF1]/45 p-4 text-sm text-[#2a6080]">
-              <p><span className="font-semibold text-[#1a3a4a]">Candidate:</span> {meeting.candidateName}</p>
-              <p><span className="font-semibold text-[#1a3a4a]">Role:</span> {meeting.jobRole}</p>
-              <p><span className="font-semibold text-[#1a3a4a]">Time:</span> {new Date(meeting.startAt).toLocaleString()}</p>
+            <div className="mt-6 rounded-xl border border-[#a9ab9f]/35 bg-[#e8e7e0]/45 p-4 text-sm text-[#52574e]">
+              <p><span className="font-semibold text-[#292a31]">Candidate:</span> {meeting.candidateName}</p>
+              <p><span className="font-semibold text-[#292a31]">Role:</span> {meeting.jobRole}</p>
+              <p><span className="font-semibold text-[#292a31]">Time:</span> {new Date(meeting.startAt).toLocaleString()}</p>
             </div>
+            {joinError && <p role="alert" className="mt-3 text-red-700">{joinError}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {participantType === "candidate" && !isMeetingLive ? (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-[#96C2DB]/35 bg-[#E5EDF1]/50 px-4 py-2.5 text-sm text-[#2a6080]">
-                  <Clock3 className="size-4 text-[#2a6080]" /> Waiting for interviewer to join...
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[#a9ab9f]/35 bg-[#e8e7e0]/50 px-4 py-2.5 text-sm text-[#52574e]">
+                  <Clock3 className="size-4 text-[#52574e]" /> Waiting for interviewer to join...
                 </div>
               ) : (
                 <button
                   type="button"
-                  onClick={() => void startRoom()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1a3a4a] px-5 py-2.5 font-semibold text-white transition hover:bg-[#2a5a70]"
+                  disabled={joining} onClick={() => void startRoom()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#292a31] px-5 py-2.5 font-semibold text-white transition hover:bg-[#41443f]"
                 >
                   <Maximize2 className="size-4" /> {participantType === "candidate" ? "Join Interview" : "Start Interview"}
                 </button>
@@ -427,7 +405,7 @@ export default function PortalInterviewRoom({
               <button
                 type="button"
                 onClick={leaveRoom}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#96C2DB]/35 px-4 py-2.5 text-[#2a6080] transition hover:bg-[#E5EDF1]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#a9ab9f]/35 px-4 py-2.5 text-[#52574e] transition hover:bg-[#e8e7e0]"
               >
                 {participantType === "candidate" ? "Leave Waiting Room" : "Cancel"}
               </button>
@@ -436,15 +414,15 @@ export default function PortalInterviewRoom({
         </div>
       ) : (
         <div className={participantType === "hr" ? "grid h-full grid-cols-1 lg:grid-cols-[1.2fr_0.8fr]" : "flex h-full"}>
-          <section className="flex min-h-0 flex-1 flex-col border-b border-[#96C2DB]/35 lg:border-b-0 lg:border-r lg:border-[#96C2DB]/35">
-            <div className="flex items-center justify-between border-b border-[#96C2DB]/35 bg-white px-5 py-3">
+          <section className="flex min-h-0 flex-1 flex-col border-b border-[#a9ab9f]/35 lg:border-b-0 lg:border-r lg:border-[#a9ab9f]/35">
+            <div className="flex items-center justify-between border-b border-[#a9ab9f]/35 bg-white px-5 py-3">
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-[#2a6080]">Live Interview</p>
-                <h3 className="text-lg font-semibold text-[#1a3a4a]">{meeting.candidateName} • {meeting.jobRole}</h3>
+                <p className="text-xs uppercase tracking-[0.2em] text-[#52574e]">Live Interview</p>
+                <h3 className="text-lg font-semibold text-[#292a31]">{meeting.candidateName} • {meeting.jobRole}</h3>
               </div>
               <div className="flex items-center gap-3 text-sm">
-                <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5EDF1] px-3 py-1.5 text-[#1a3a4a]">
-                  <Clock3 className="size-4 text-[#2a6080]" /> {formatTime(remainingSeconds)}
+                <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#e8e7e0] px-3 py-1.5 text-[#292a31]">
+                  <Clock3 className="size-4 text-[#52574e]" /> {formatTime(remainingSeconds)}
                 </div>
                 <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-1.5 text-amber-700">
                   <ShieldAlert className="size-4" /> Warnings: {warnings}
@@ -452,49 +430,48 @@ export default function PortalInterviewRoom({
               </div>
             </div>
 
-            <div className="grid flex-1 grid-cols-1 gap-4 bg-[#E5EDF1]/35 p-4 md:grid-cols-2">
-              <div className="relative overflow-hidden rounded-2xl border border-[#96C2DB]/35 bg-white">
-                {cameraEnabled ? (
-                  <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-[#2a6080]/70">
+            {signalError && <p role="alert" className="p-2 text-red-700">{signalError}</p>}
+            <div className="grid flex-1 grid-cols-1 gap-4 bg-[#e8e7e0]/35 p-4 md:grid-cols-2">
+              <div className="relative overflow-hidden rounded-2xl border border-[#a9ab9f]/35 bg-white">
+                <video ref={videoRef} muted autoPlay playsInline className={cameraEnabled?"h-full w-full object-cover":"hidden"} />
+                {!cameraEnabled && (
+                  <div className="flex h-full items-center justify-center text-[#52574e]/70">
                     <Video className="mr-2 size-5" /> Camera unavailable
                   </div>
                 )}
-                <span className="absolute left-3 top-3 rounded bg-[#1a3a4a] px-2 py-1 text-xs text-white">You</span>
+                <span className="absolute left-3 top-3 rounded bg-[#292a31] px-2 py-1 text-xs text-white">You</span>
               </div>
-              <div className="relative overflow-hidden rounded-2xl border border-[#96C2DB]/35 bg-white">
-                {remoteConnected ? (
-                  <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
-                ) : (
+              <div className="relative overflow-hidden rounded-2xl border border-[#a9ab9f]/35 bg-white">
+                <video ref={remoteVideoRef} autoPlay playsInline className={remoteConnected?"h-full w-full object-cover":"hidden"} />
+                {!remoteConnected && (
                   <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_40%_20%,rgba(150,194,219,0.35),transparent_50%),radial-gradient(circle_at_80%_90%,rgba(69,126,157,0.22),transparent_55%)]">
                     <div className="text-center">
-                      <div className="mx-auto mb-3 flex size-20 items-center justify-center rounded-full border border-[#96C2DB]/60 bg-[#E5EDF1] text-[#2a6080]">
+                      <div className="mx-auto mb-3 flex size-20 items-center justify-center rounded-full border border-[#a9ab9f]/60 bg-[#e8e7e0] text-[#52574e]">
                         <Camera className="size-8" />
                       </div>
-                      <p className="text-sm text-[#2a6080]">Waiting for remote video stream</p>
+                      <p className="text-sm text-[#52574e]">Waiting for remote video stream</p>
                     </div>
                   </div>
                 )}
-                <span className="absolute left-3 top-3 rounded bg-[#1a3a4a] px-2 py-1 text-xs text-white">
-                  {participantType === "candidate" ? "HR Panel" : "Candidate"}
+                <span className="absolute left-3 top-3 rounded bg-[#292a31] px-2 py-1 text-xs text-white">
+                  {participantType === "candidate" ? "Interviewer" : "Candidate"}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#96C2DB]/35 bg-white px-5 py-3">
+            <div className="flex items-center justify-between border-t border-[#a9ab9f]/35 bg-white px-5 py-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setMicEnabled((prev) => !prev)}
-                  className={`rounded-lg px-3 py-2 text-sm ${micEnabled ? "bg-[#E5EDF1] text-[#1a3a4a]" : "bg-red-100 text-red-700"}`}
+                  className={`rounded-lg px-3 py-2 text-sm ${micEnabled ? "bg-[#e8e7e0] text-[#292a31]" : "bg-red-100 text-red-700"}`}
                 >
                   <Mic className="mr-1.5 inline size-4" /> {micEnabled ? "Mic On" : "Mic Off"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setCameraEnabled((prev) => !prev)}
-                  className={`rounded-lg px-3 py-2 text-sm ${cameraEnabled ? "bg-[#E5EDF1] text-[#1a3a4a]" : "bg-red-100 text-red-700"}`}
+                  className={`rounded-lg px-3 py-2 text-sm ${cameraEnabled ? "bg-[#e8e7e0] text-[#292a31]" : "bg-red-100 text-red-700"}`}
                 >
                   <Video className="mr-1.5 inline size-4" /> {cameraEnabled ? "Camera On" : "Camera Off"}
                 </button>
@@ -503,7 +480,7 @@ export default function PortalInterviewRoom({
               {participantType === "hr" ? (
                 <button
                   type="button"
-                  onClick={completeRoom}
+                  disabled={joining} onClick={completeRoom}
                   className="inline-flex items-center gap-2 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-400"
                 >
                   <PhoneOff className="size-4" /> End Interview
@@ -512,7 +489,7 @@ export default function PortalInterviewRoom({
                 <button
                   type="button"
                   onClick={leaveRoom}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#96C2DB]/35 px-4 py-2 text-sm font-semibold text-[#2a6080] hover:bg-[#E5EDF1]"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#a9ab9f]/35 px-4 py-2 text-sm font-semibold text-[#52574e] hover:bg-[#e8e7e0]"
                 >
                   <PhoneOff className="size-4" /> Leave Room
                 </button>
@@ -522,11 +499,11 @@ export default function PortalInterviewRoom({
 
           {participantType === "hr" ? (
             <aside className="flex min-h-0 flex-col bg-white">
-            <div className="border-b border-[#96C2DB]/35 px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#2a6080]">
+            <div className="border-b border-[#a9ab9f]/35 px-5 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#52574e]">
                 {participantType === "hr" ? "Interview Guide" : "Interview Status"}
               </p>
-              <p className="mt-1 text-sm text-[#2a6080]/80">
+              <p className="mt-1 text-sm text-[#52574e]/80">
                 {participantType === "hr"
                   ? `Resume-based talking points generated for this ${meeting.interviewType?.toUpperCase() || "TR"} interview.`
                   : "You will not see interviewer prompts here. Follow interviewer questions live during the session."}
@@ -535,15 +512,15 @@ export default function PortalInterviewRoom({
 
             <div className="flex-1 space-y-3 overflow-auto px-5 py-4">
               {participantType !== "hr" ? (
-                <div className="rounded-xl border border-[#96C2DB]/35 bg-[#E5EDF1]/35 p-3 text-sm text-[#2a6080]">
+                <div className="rounded-xl border border-[#a9ab9f]/35 bg-[#e8e7e0]/35 p-3 text-sm text-[#52574e]">
                   Interview prompts are visible only to the interviewer.
                 </div>
               ) : talkingPoints.length === 0 ? (
-                <p className="text-sm text-[#2a6080]/70">No AI talking points generated yet.</p>
+                <p className="text-sm text-[#52574e]/70">No AI talking points generated yet.</p>
               ) : (
                 talkingPoints.map((item, index) => (
-                  <div key={`${item}-${index}`} className="rounded-xl border border-[#96C2DB]/35 bg-[#E5EDF1]/35 p-3 text-sm text-[#1a3a4a]">
-                    <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-[#96C2DB]/35 text-xs text-[#2a6080]">
+                  <div key={`${item}-${index}`} className="rounded-xl border border-[#a9ab9f]/35 bg-[#e8e7e0]/35 p-3 text-sm text-[#292a31]">
+                    <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-[#a9ab9f]/35 text-xs text-[#52574e]">
                       {index + 1}
                     </span>
                     {item}
@@ -552,8 +529,8 @@ export default function PortalInterviewRoom({
               )}
             </div>
 
-            <div className="border-t border-[#96C2DB]/35 px-5 py-4">
-              <label htmlFor="interview-notes" className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#2a6080]/70">
+            <div className="border-t border-[#a9ab9f]/35 px-5 py-4">
+              <label htmlFor="interview-notes" className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#52574e]/70">
                 <AlertTriangle className="size-3.5" /> Private Notes
               </label>
               {participantType === "hr" ? (
@@ -562,23 +539,19 @@ export default function PortalInterviewRoom({
                     id="interview-notes"
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
-                    placeholder="Capture key observations here..."
-                    className="h-28 w-full resize-none rounded-xl border border-[#96C2DB]/35 bg-white px-3 py-2 text-sm text-[#1a3a4a] outline-none focus:border-[#96C2DB]"
+                    maxLength={12000} placeholder="Capture key observations here..."
+                    className="h-28 w-full resize-none rounded-xl border border-[#a9ab9f]/35 bg-white px-3 py-2 text-sm text-[#292a31] outline-none focus:border-[#a9ab9f]"
                   />
-                  <p className="mt-2 text-xs text-[#2a6080]/70">
-                    Candidate cannot see analytics or warnings. Security alerts are tracked silently.
+                  <p className="mt-2 text-xs text-[#52574e]/70">
+                    Notes are saved when you end the interview.
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-[#2a6080]/70">
+                <p className="text-sm text-[#52574e]/70">
                   Notes and analytics are available only to the interviewer.
                 </p>
               )}
-              {participantType === "hr" ? (
-                <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
-                  Live analytics snapshot: Confidence {averageConfidence}% • Eye contact {averageEyeContact}%
-                </div>
-              ) : null}
+
             </div>
           </aside>
           ) : null}

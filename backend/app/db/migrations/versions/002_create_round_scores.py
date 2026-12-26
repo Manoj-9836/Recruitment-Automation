@@ -17,6 +17,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if sa.inspect(op.get_bind()).has_table("round_scores"):
+        return
     op.create_table(
         'round_scores',
         sa.Column('id', sa.String(length=64), primary_key=True),

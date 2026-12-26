@@ -1,0 +1,16 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/scripts/
+!backend/scripts/bootstrap_admin.py
+!ai/
+!ai/**
+**/.env*
+**/__pycache__/
+**/*.pyc
+**/*.log
+**/uploads/
+**/*.db*

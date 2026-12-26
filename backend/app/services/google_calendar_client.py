@@ -101,6 +101,7 @@ def delete_event(access_token: str, *, event_id: str) -> None:
     http_void_request(
         "DELETE",
         url,
+        ignore_status=(404, 410),
         headers={"Authorization": f"Bearer {access_token}"},
         timeout=30.0,
     )

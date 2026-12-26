@@ -15,6 +15,7 @@ class TokenPayload(BaseModel):
     exp: datetime | None = None
     iat: datetime | None = None
     type: str = "access"  # access or refresh
+    role: str = "candidate"
 
 
 class TokenResponse(BaseModel):
@@ -31,12 +32,12 @@ class TokenManager:
     def create_tokens(self, candidate_id: str, email: str) -> TokenResponse:
         """Create access and refresh tokens for candidate."""
         access_token = self._create_token(
-            data={"candidate_id": candidate_id, "email": email, "type": "access"},
+            data={"candidate_id": candidate_id, "email": email, "role": "candidate", "type": "access"},
             expires_delta=timedelta(hours=self.settings.jwt_access_token_expire_hours),
         )
 
         refresh_token = self._create_token(
-            data={"candidate_id": candidate_id, "email": email, "type": "refresh"},
+            data={"candidate_id": candidate_id, "email": email, "role": "candidate", "type": "refresh"},
             expires_delta=timedelta(days=self.settings.jwt_refresh_token_expire_days),
         )
 
@@ -44,6 +45,18 @@ class TokenManager:
             access_token=access_token,
             refresh_token=refresh_token,
             expires_in=int(self.settings.jwt_access_token_expire_hours * 3600),
+        )
+
+    def create_hr_access_token(self, user_id: str, email: str) -> str:
+        return self._create_token(
+            data={"user_id": user_id, "email": email, "role": "admin", "type": "access"},
+            expires_delta=timedelta(hours=self.settings.jwt_access_token_expire_hours),
+        )
+
+    def create_recruiter_access_token(self, user_id: int, email: str) -> str:
+        return self._create_token(
+            data={"user_id": user_id, "email": email, "type": "recruiter_access"},
+            expires_delta=timedelta(hours=self.settings.jwt_access_token_expire_hours),
         )
 
     def _create_token(self, data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
@@ -54,7 +67,8 @@ class TokenManager:
         else:
             expire = datetime.now(timezone.utc) + timedelta(hours=1)
 
-        to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
+        to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc),
+                          "iss": self.settings.jwt_issuer, "aud": self.settings.jwt_audience})
 
         encoded_jwt = jwt.encode(
             to_encode,
@@ -69,7 +83,8 @@ class TokenManager:
             payload = jwt.decode(
                 token,
                 self.settings.jwt_secret_key,
-                algorithms=[self.settings.jwt_algorithm],
+                algorithms=[self.settings.jwt_algorithm], issuer=self.settings.jwt_issuer,
+                audience=self.settings.jwt_audience, options={"require":["iat","exp","type"]},
             )
             candidate_id: str = payload.get("candidate_id")
             email: str = payload.get("email")
@@ -79,11 +94,12 @@ class TokenManager:
                 return None
 
             return TokenPayload(
-                candidate_id=candidate_id,
+                candidate_id=candidate_id or "",
                 email=email,
                 exp=datetime.fromtimestamp(payload.get("exp"), tz=timezone.utc),
                 iat=datetime.fromtimestamp(payload.get("iat"), tz=timezone.utc),
                 type=token_type,
+                role=payload.get("role", "candidate"),
             )
         except (jwt.InvalidTokenError, jwt.ExpiredSignatureError, KeyError):
             return None

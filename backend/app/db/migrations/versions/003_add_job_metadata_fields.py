@@ -17,15 +17,25 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("jobs", sa.Column("department", sa.String(length=128), nullable=True))
-    op.add_column("jobs", sa.Column("location", sa.String(length=255), nullable=True))
-    op.add_column("jobs", sa.Column("work_type", sa.String(length=64), nullable=True))
-    op.add_column("jobs", sa.Column("experience_min", sa.Integer(), nullable=True))
-    op.add_column("jobs", sa.Column("experience_max", sa.Integer(), nullable=True))
-    op.add_column("jobs", sa.Column("salary_currency", sa.String(length=16), nullable=True))
-    op.add_column("jobs", sa.Column("salary_min", sa.Integer(), nullable=True))
-    op.add_column("jobs", sa.Column("salary_max", sa.Integer(), nullable=True))
-    op.add_column("jobs", sa.Column("application_deadline", sa.String(length=32), nullable=True))
+    existing = {col["name"] for col in sa.inspect(op.get_bind()).get_columns("jobs")}
+    if "department" not in existing:
+        op.add_column("jobs", sa.Column("department", sa.String(length=128), nullable=True))
+    if "location" not in existing:
+        op.add_column("jobs", sa.Column("location", sa.String(length=255), nullable=True))
+    if "work_type" not in existing:
+        op.add_column("jobs", sa.Column("work_type", sa.String(length=64), nullable=True))
+    if "experience_min" not in existing:
+        op.add_column("jobs", sa.Column("experience_min", sa.Integer(), nullable=True))
+    if "experience_max" not in existing:
+        op.add_column("jobs", sa.Column("experience_max", sa.Integer(), nullable=True))
+    if "salary_currency" not in existing:
+        op.add_column("jobs", sa.Column("salary_currency", sa.String(length=16), nullable=True))
+    if "salary_min" not in existing:
+        op.add_column("jobs", sa.Column("salary_min", sa.Integer(), nullable=True))
+    if "salary_max" not in existing:
+        op.add_column("jobs", sa.Column("salary_max", sa.Integer(), nullable=True))
+    if "application_deadline" not in existing:
+        op.add_column("jobs", sa.Column("application_deadline", sa.String(length=32), nullable=True))
 
 
 def downgrade() -> None:

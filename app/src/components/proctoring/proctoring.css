@@ -1,0 +1,52 @@
+.proctoring-preview {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 10px;
+  background: #232623;
+  color: white;
+  font: 600 11px/1.5 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.proctoring-preview video {
+  width: 60px;
+  height: 45px;
+  transform: scaleX(-1);
+  border-radius: 7px;
+  background: #101310;
+  object-fit: contain;
+}
+
+.proctoring-preview > div {
+  min-width: 94px;
+}
+
+.proctoring-preview button {
+  display: block;
+  color: #ffe1a4;
+  text-decoration: underline;
+}
+
+.proctoring-audio {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #dce4df;
+}
+
+.proctoring-audio > span {
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  background: #606961;
+  overflow: hidden;
+}
+
+.proctoring-audio i {
+  display: block;
+  height: 100%;
+  background: #73e6b4;
+  transition: width .12s linear;
+}

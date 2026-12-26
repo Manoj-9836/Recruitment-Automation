@@ -1,0 +1,177 @@
+/* Interview prep shares the recruiter shell, with two independently scrollable panes. */
+.ro-content.iq-workspace {
+  display:flex; flex-direction:column; height:100dvh; min-height:590px;
+  padding-block:clamp(14px,2.4vh,28px) 24px;
+  --iq-pad:clamp(16px,1.55vw,25px);
+}
+.iq-back {align-self:flex-start}
+.iq-back:hover svg {transform:translateX(-2px)}
+.iq-workspace button,.iq-back svg {transition:color .16s, background-color .16s, transform .16s}
+.iq-heading {display:flex; align-items:center; justify-content:space-between; gap:16px; margin:10px 0 21px}
+.iq-heading h1 {margin:0; font:780 clamp(28px,2.7vw,42px)/1.1 var(--font-ui); letter-spacing:-.048em; outline:0; overflow-wrap:anywhere}
+.iq-heading p {margin:6px 0 0; color:var(--ro-secondary); font-size:14px; font-weight:550; overflow-wrap:anywhere}
+.iq-heading p span {margin:0 5px}
+.iq-copy,.iq-toolbar,.iq-hint,.iq-zoom,.iq-generating p {display:flex; align-items:center; gap:9px}
+.iq-copy {
+  background:var(--ro-green); color:white; font-size:13px; font-weight:650; flex:none;
+  padding:0 15px; min-height:40px; border-radius:9px;
+}
+.iq-copy:hover {background:#184737; transform:translateY(-1px)}
+.iq-copy:active,.iq-toolbar button:active {transform:translateY(1px)}
+.iq-columns {
+  flex:1; min-height:0; display:grid; gap:var(--iq-pad);
+  grid-template-columns:minmax(0,1.18fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+}
+.iq-columns>*,.iq-workspace>.iq-status {
+  display:flex; flex-direction:column; min-height:0; overflow:hidden;
+  background:var(--ro-paper); border:1px solid var(--ro-line); border-radius:16px;
+  box-shadow:0 4px 12px #16372905;
+}
+.iq-workspace>.iq-status {flex:1}
+.iq-toolbar {
+  flex:none; min-height:58px; padding:0 var(--iq-pad);
+  color:var(--ro-green); border-bottom:1px solid var(--ro-line);
+}
+.iq-toolbar h2 {font-size:18px; line-height:1.2; letter-spacing:-.03em; font-weight:750; color:var(--ro-ink); margin:0}
+.iq-toggle {font-size:12px; padding:7px 9px; margin-left:3px; font-weight:650; border-radius:7px; background:#eff3eb}
+.iq-toggle:disabled {color:var(--ro-secondary); cursor:default}
+.iq-zoom {margin-left:auto; gap:0; border:1px solid var(--ro-line); border-radius:8px}
+.iq-zoom button {min-width:32px; height:31px; display:grid; place-items:center; border-radius:7px; font-size:12px; font-weight:650}
+.iq-zoom button:nth-child(2) {min-width:48px; font-variant-numeric:tabular-nums}
+.iq-zoom button:disabled {opacity:.42}
+.iq-toolbar button:enabled:hover {background:#dfebda}
+.iq-preview {position:relative; flex:1; min-height:0; background:#e6ece5; overflow:hidden}
+.iq-reader,.iq-list {overscroll-behavior:contain; overflow:auto}
+.iq-reader {height:100%; padding:clamp(10px,1.15vw,18px)}
+.iq-reader:focus-visible {outline:3px solid #648c72; outline-offset:-3px}
+.iq-pages {margin:0 auto}
+.iq-sheet,.iq-transcript {position:relative; background:white; box-shadow:0 2px 6px #1a332117,0 0 0 1px #28403112}
+.iq-sheet+.iq-sheet {margin-top:14px}
+.iq-sheet canvas {width:100%; height:100%; position:absolute; inset:0}
+.iq-transcript {padding:clamp(16px,2vw,36px); white-space:pre-wrap; overflow-wrap:anywhere; font:400 14px/1.7 var(--font-ui)}
+.iq-reader mark {border-radius:2px; color:inherit; background:#ffe06c; box-shadow:0 1px 0 #d5a51a}
+/* PDF.js positions each transparent text run directly above the rasterized glyphs. */
+.iq-text-layer {
+  position:absolute; inset:0; overflow:clip; line-height:1; text-size-adjust:none;
+  transform-origin:0 0; --scale-round-x:1px; --scale-round-y:1px; mix-blend-mode:multiply;
+}
+.iq-text-layer[data-main-rotation="90"] {transform:rotate(90deg) translateY(-100%)}
+.iq-text-layer[data-main-rotation="180"] {transform:rotate(180deg) translate(-100%,-100%)}
+.iq-text-layer[data-main-rotation="270"] {transform:rotate(270deg) translateX(-100%)}
+.iq-text-layer :is(span,br) {
+  position:absolute; color:transparent; white-space:pre; cursor:text; transform-origin:0 0;
+  font-size:calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height));
+  transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(calc(1 / var(--min-font-size)));
+}
+.iq-text-layer mark {background:#ffda3b91; box-shadow:0 0 0 1px #eab01277; color:transparent}
+.iq-text-layer ::selection {color:transparent; background:#59a78759}
+.iq-count,.iq-index {font-size:12px; font-weight:740; font-variant-numeric:tabular-nums; color:var(--ro-green); background:#e9f1e4; border-radius:7px}
+.iq-count {padding:2px 8px}
+.iq-hint,.iq-generating p {
+  margin:0; padding:12px var(--iq-pad); color:#405d51; background:#f0f5eb;
+  font-size:13px; line-height:1.4; font-weight:540;
+}
+.iq-hint svg,.iq-generating svg {flex:none}
+.iq-fallback {background:#fbf4e3; color:#72531e; justify-content:space-between}
+.iq-regenerate {
+  display:inline-flex; align-items:center; gap:6px; margin-left:auto; min-height:34px;
+  padding:0 10px; border:1px solid var(--ro-line); border-radius:8px;
+  font-size:12px; font-weight:680; white-space:nowrap;
+}
+.iq-regenerate:disabled {cursor:wait; opacity:.7}
+.iq-touch {display:none}
+.iq-list {position:relative; list-style:none; margin:0; padding:0 10px 10px}
+.iq-list li {padding:6px 0}
+.iq-list li+li {border-top:1px solid #e5e9e1}
+.iq-question {
+  display:grid; align-items:start; grid-template-columns:auto minmax(0,1fr) auto;
+  width:100%; gap:12px; text-align:left; padding:16px calc(var(--iq-pad) - 10px);
+  font-size:clamp(14px,1.1vw,16px); font-weight:540; line-height:1.47; letter-spacing:-.012em;
+  border-radius:10px; overflow-wrap:anywhere;
+}
+.iq-index {display:grid; place-items:center; width:30px; height:30px; background:#f0f3ec; transition:background-color .2s}
+.iq-question strong {display:block; margin-bottom:5px; font-size:12px; letter-spacing:.025em; line-height:1.45; font-weight:720; color:#38634e}
+.iq-pin {margin-top:2px; opacity:0; color:var(--ro-green); transition:opacity .15s}
+.iq-question[data-active=true] {background:#edf5e8}
+.iq-question[data-active=true] .iq-index {color:white; background:var(--ro-green)}
+.iq-question:is([data-active=true],[aria-pressed=true]) .iq-pin {opacity:1}
+.iq-question[aria-pressed=true] .iq-pin {fill:currentColor}
+.recruiter-desk .iq-question:focus-visible {outline-offset:-2px}
+.iq-status {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  flex:1; text-align:center; padding:24px; color:var(--ro-secondary); font-size:14px;
+}
+.iq-status p {max-width:36ch; margin:0}
+.iq-generating>div {padding:var(--iq-pad); border-bottom:1px solid #e6ebe4; display:grid; gap:10px}
+.iq-generating i {height:11px; border-radius:5px; background:#e9eee6}
+.iq-generating i:first-child {width:32%; background:#d9e5d7}
+.iq-generating i:last-child {width:77%}
+.iq-generating>div:nth-child(odd) i:last-child {width:59%}
+@media (prefers-reduced-motion:no-preference) {
+  .iq-scan[data-scanning=true] {
+    pointer-events:none; position:absolute; left:0; top:-100%; width:100%; height:100%;
+    background:linear-gradient(transparent 75%,#33db970b 86%,#27d98a36 98%,#3edd9799);
+    border-bottom:2px solid #09a674; box-shadow:0 3px 12px -4px #09aa76;
+    animation:iq-sweep 2.35s ease-in-out 2 forwards;
+  }
+  .iq-scan[data-paused=true] {visibility:hidden}
+  .iq-scan::after {
+    content:""; position:absolute; bottom:-2px; left:15%; width:70%; height:2px;
+    background:linear-gradient(90deg, transparent, #edfff4, transparent);
+  }
+  @keyframes iq-sweep {
+    0% {transform:translateY(0); opacity:0}
+    9%,90% {opacity:1}
+    100% {transform:translateY(100%); opacity:0}
+  }
+  .iq-list li {animation:iq-in .26s ease-out backwards}
+  .iq-list li:nth-child(2) {animation-delay:45ms}
+  .iq-list li:nth-child(n+3) {animation-delay:90ms}
+  @keyframes iq-in {from {opacity:0; transform:translateY(5px)}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .iq-workspace * {transition:none}
+}
+@media (hover:none), (max-width:700px) {
+  .iq-touch {display:inline}
+  .iq-mouse {display:none}
+}
+@media (max-width:960px) {
+  .iq-regenerate {padding:0 6px; gap:4px}
+  .iq-questions .iq-toolbar h2 {font-size:15px}
+  .iq-questions .iq-toolbar {flex-wrap:wrap; padding-block:5px}
+  .iq-toolbar {min-height:50px; gap:6px; padding:0 10px}
+  .iq-toolbar h2 {font-size:16px}
+  .iq-question {gap:8px; font-size:14px; padding-block:12px}
+  .iq-index {width:24px; height:24px; font-size:11px}
+  .iq-hint {font-size:12px; padding:10px}
+  .iq-toggle {font-size:11px; padding:6px; margin-left:0}
+  .iq-zoom button {min-width:28px}
+  .iq-zoom button:nth-child(2) {min-width:39px}
+}
+@media (max-width:760px) {
+  .ro-content.iq-workspace {height:calc(100dvh - 98px); padding:4px 12px 12px; min-height:580px}
+  .iq-heading {margin:2px 0 12px; gap:10px}
+  .iq-heading h1 {font-size:24px}
+  .iq-heading p {font-size:12px; margin-top:3px}
+  .iq-copy {padding:0 13px; min-height:44px}
+  .iq-copy span {display:none}
+  .iq-back {min-height:40px}
+  .iq-columns {gap:10px}
+}
+@media (max-width:700px) {
+  .iq-columns {grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(200px,1fr) minmax(250px,1.08fr)}
+  .iq-toolbar {min-height:46px}
+  .iq-toolbar button {min-height:36px; min-width:36px}
+  .iq-zoom {border:0}
+  .iq-reader {padding:8px}
+  .iq-hint {padding-block:8px}
+  .iq-question {padding-block:9px}
+  .iq-question strong {margin-bottom:3px}
+  .iq-transcript {padding:14px; font-size:13px}
+}
+@media (max-width:360px) {
+  .iq-questions .iq-toolbar>svg,.iq-count {display:none}
+  .iq-resume .iq-toolbar>svg {display:none}
+  .iq-zoom button {min-width:32px}
+}

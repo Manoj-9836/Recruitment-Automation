@@ -1,0 +1,802 @@
+[
+  {
+    "name": "Sai Kiran Ganta",
+    "city": "Bengaluru",
+    "experience": "1 year",
+    "skills": [
+      "SQL",
+      "REST",
+      "C++",
+      "TypeScript"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "male",
+    "summary": "Built a library catalogue that helps readers find available books using SQL and REST."
+  },
+  {
+    "name": "Sravani Kolla",
+    "city": "Hyderabad",
+    "experience": "3 years",
+    "skills": [
+      "Python",
+      "C++",
+      "Go",
+      "REST"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a commuter app that tracks bus arrivals using Python and C++."
+  },
+  {
+    "name": "Vamsi Adusumilli",
+    "city": "Pune",
+    "experience": "Graduate",
+    "skills": [
+      "React",
+      "C++",
+      "TypeScript",
+      "Python"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "male",
+    "summary": "Built an inventory tool for independent retailers using React and C++."
+  },
+  {
+    "name": "Harika Nalluri",
+    "city": "Chennai",
+    "experience": "Graduate",
+    "skills": [
+      "C++",
+      "Python",
+      "TypeScript",
+      "Java"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a course planner for university students using C++ and Python."
+  },
+  {
+    "name": "Tejaswini Yalla",
+    "city": "Chennai",
+    "experience": "2 years",
+    "skills": [
+      "REST",
+      "SQL",
+      "C++",
+      "TypeScript"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built a shared inbox for customer support teams using REST and SQL."
+  },
+  {
+    "name": "Bhavya Vemuri",
+    "city": "Bengaluru",
+    "experience": "3 years",
+    "skills": [
+      "Java",
+      "React",
+      "SQL",
+      "TypeScript"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a shipment tracker for local businesses using Java and React."
+  },
+  {
+    "name": "Nikhil Gadde",
+    "city": "Hyderabad",
+    "experience": "4 years",
+    "skills": [
+      "Python",
+      "REST",
+      "Java",
+      "TypeScript"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built an expense review tool for finance teams using Python and REST."
+  },
+  {
+    "name": "Lahari Katta",
+    "city": "Chennai",
+    "experience": "Graduate",
+    "skills": [
+      "Go",
+      "React",
+      "REST",
+      "Java"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built an event check-in system for conference organizers using Go and React."
+  },
+  {
+    "name": "Hemanth Palla",
+    "city": "Chennai",
+    "experience": "1 year",
+    "skills": [
+      "Python",
+      "SQL",
+      "TypeScript",
+      "React"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built a room reservation service for shared workspaces using Python and SQL."
+  },
+  {
+    "name": "Divya Chinta",
+    "city": "Pune",
+    "experience": "4 years",
+    "skills": [
+      "React",
+      "Java",
+      "REST",
+      "Python"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built an energy usage dashboard for building managers using React and Java."
+  },
+  {
+    "name": "Pavan Duvvuri",
+    "city": "Pune",
+    "experience": "4 years",
+    "skills": [
+      "REST",
+      "Go",
+      "React",
+      "SQL"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built a library catalogue that helps readers find available books using REST and Go."
+  },
+  {
+    "name": "Rohith Mandava",
+    "city": "Chennai",
+    "experience": "3 years",
+    "skills": [
+      "REST",
+      "Java",
+      "C++",
+      "Go"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built a commuter app that tracks bus arrivals using REST and Java."
+  },
+  {
+    "name": "Naveen Golla",
+    "city": "Bengaluru",
+    "experience": "1 year",
+    "skills": [
+      "Java",
+      "React",
+      "REST",
+      "TypeScript"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built an inventory tool for independent retailers using Java and React."
+  },
+  {
+    "name": "Harsha Kandukuri",
+    "city": "Hyderabad",
+    "experience": "Graduate",
+    "skills": [
+      "TypeScript",
+      "REST",
+      "React",
+      "Go"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built a course planner for university students using TypeScript and REST."
+  },
+  {
+    "name": "Chaitanya Kovuri",
+    "city": "Pune",
+    "experience": "2 years",
+    "skills": [
+      "Python",
+      "Go",
+      "SQL",
+      "React"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built a shared inbox for customer support teams using Python and Go."
+  },
+  {
+    "name": "Vyshnavi Bolla",
+    "city": "Chennai",
+    "experience": "2 years",
+    "skills": [
+      "Java",
+      "TypeScript",
+      "REST",
+      "React"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a shipment tracker for local businesses using Java and TypeScript."
+  },
+  {
+    "name": "Sowmya Akula",
+    "city": "Kochi",
+    "experience": "2 years",
+    "skills": [
+      "TypeScript",
+      "C++",
+      "Java",
+      "Python"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built an expense review tool for finance teams using TypeScript and C++."
+  },
+  {
+    "name": "Karthik Pothula",
+    "city": "Chennai",
+    "experience": "4 years",
+    "skills": [
+      "React",
+      "REST",
+      "TypeScript",
+      "Python"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built an event check-in system for conference organizers using React and REST."
+  },
+  {
+    "name": "Anusha Yarlagadda",
+    "city": "Kochi",
+    "experience": "1 year",
+    "skills": [
+      "C++",
+      "REST",
+      "Go",
+      "Java"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a room reservation service for shared workspaces using C++ and REST."
+  },
+  {
+    "name": "Deepthi Meka",
+    "city": "Chennai",
+    "experience": "3 years",
+    "skills": [
+      "Go",
+      "C++",
+      "Python",
+      "REST"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built an energy usage dashboard for building managers using Go and C++."
+  },
+  {
+    "name": "Sandeep Kakarla",
+    "city": "Kochi",
+    "experience": "4 years",
+    "skills": [
+      "Java",
+      "Python",
+      "REST",
+      "TypeScript"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built a library catalogue that helps readers find available books using Java and Python."
+  },
+  {
+    "name": "Keerthana Jasti",
+    "city": "Chennai",
+    "experience": "4 years",
+    "skills": [
+      "C++",
+      "Go",
+      "React",
+      "Python"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built a commuter app that tracks bus arrivals using C++ and Go."
+  },
+  {
+    "name": "Meghana Vanka",
+    "city": "Chennai",
+    "experience": "3 years",
+    "skills": [
+      "TypeScript",
+      "Go",
+      "React",
+      "SQL"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built an inventory tool for independent retailers using TypeScript and Go."
+  },
+  {
+    "name": "Lokesh Dandu",
+    "city": "Pune",
+    "experience": "2 years",
+    "skills": [
+      "C++",
+      "TypeScript",
+      "Python",
+      "SQL"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built a course planner for university students using C++ and TypeScript."
+  },
+  {
+    "name": "Sahithi Valluri",
+    "city": "Chennai",
+    "experience": "2 years",
+    "skills": [
+      "TypeScript",
+      "REST",
+      "React",
+      "Go"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a shared inbox for customer support teams using TypeScript and REST."
+  },
+  {
+    "name": "Sreeja Koppula",
+    "city": "Kochi",
+    "experience": "2 years",
+    "skills": [
+      "Go",
+      "TypeScript",
+      "C++",
+      "Python"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a shipment tracker for local businesses using Go and TypeScript."
+  },
+  {
+    "name": "Praneeth Koganti",
+    "city": "Pune",
+    "experience": "3 years",
+    "skills": [
+      "React",
+      "SQL",
+      "Go",
+      "Python"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "male",
+    "summary": "Built an expense review tool for finance teams using React and SQL."
+  },
+  {
+    "name": "Mounika Gollapudi",
+    "city": "Delhi",
+    "experience": "3 years",
+    "skills": [
+      "SQL",
+      "TypeScript",
+      "REST",
+      "Python"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built an event check-in system for conference organizers using SQL and TypeScript."
+  },
+  {
+    "name": "Yamini Tadepalli",
+    "city": "Hyderabad",
+    "experience": "3 years",
+    "skills": [
+      "Python",
+      "REST",
+      "Go",
+      "SQL"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a room reservation service for shared workspaces using Python and REST."
+  },
+  {
+    "name": "Tarun Nanduri",
+    "city": "Chennai",
+    "experience": "Graduate",
+    "skills": [
+      "C++",
+      "Go",
+      "React",
+      "Python"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built an energy usage dashboard for building managers using C++ and Go."
+  },
+  {
+    "name": "Sirisha Gurram",
+    "city": "Delhi",
+    "experience": "3 years",
+    "skills": [
+      "REST",
+      "React",
+      "TypeScript",
+      "C++"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built a library catalogue that helps readers find available books using REST and React."
+  },
+  {
+    "name": "Dinesh Vemula",
+    "city": "Delhi",
+    "experience": "2 years",
+    "skills": [
+      "SQL",
+      "React",
+      "TypeScript",
+      "Python"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "male",
+    "summary": "Built a commuter app that tracks bus arrivals using SQL and React."
+  },
+  {
+    "name": "Ganesh Paturi",
+    "city": "Kochi",
+    "experience": "2 years",
+    "skills": [
+      "React",
+      "C++",
+      "Java",
+      "TypeScript"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "male",
+    "summary": "Built an inventory tool for independent retailers using React and C++."
+  },
+  {
+    "name": "Pavani Penmetsa",
+    "city": "Pune",
+    "experience": "1 year",
+    "skills": [
+      "SQL",
+      "React",
+      "REST",
+      "Go"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a course planner for university students using SQL and React."
+  },
+  {
+    "name": "Gayathri Konda",
+    "city": "Delhi",
+    "experience": "1 year",
+    "skills": [
+      "Python",
+      "SQL",
+      "React",
+      "REST"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built a shared inbox for customer support teams using Python and SQL."
+  },
+  {
+    "name": "Sruthi Rallapalli",
+    "city": "Pune",
+    "experience": "3 years",
+    "skills": [
+      "REST",
+      "React",
+      "SQL",
+      "TypeScript"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a shipment tracker for local businesses using REST and React."
+  },
+  {
+    "name": "Venkatesh Challa",
+    "city": "Chennai",
+    "experience": "1 year",
+    "skills": [
+      "Go",
+      "C++",
+      "React",
+      "Java"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built an expense review tool for finance teams using Go and C++."
+  },
+  {
+    "name": "Hema Pidikiti",
+    "city": "Chennai",
+    "experience": "Graduate",
+    "skills": [
+      "SQL",
+      "Python",
+      "Java",
+      "C++"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built an event check-in system for conference organizers using SQL and Python."
+  },
+  {
+    "name": "Prathyusha Kota",
+    "city": "Delhi",
+    "experience": "1 year",
+    "skills": [
+      "Java",
+      "C++",
+      "React",
+      "Go"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a room reservation service for shared workspaces using Java and C++."
+  },
+  {
+    "name": "Balaji Maddala",
+    "city": "Hyderabad",
+    "experience": "2 years",
+    "skills": [
+      "Go",
+      "Java",
+      "Python",
+      "React"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built an energy usage dashboard for building managers using Go and Java."
+  },
+  {
+    "name": "Rakesh Uppala",
+    "city": "Bengaluru",
+    "experience": "3 years",
+    "skills": [
+      "SQL",
+      "Java",
+      "C++",
+      "TypeScript"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built a library catalogue that helps readers find available books using SQL and Java."
+  },
+  {
+    "name": "Nandini Alapati",
+    "city": "Delhi",
+    "experience": "4 years",
+    "skills": [
+      "Go",
+      "C++",
+      "SQL",
+      "Python"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a commuter app that tracks bus arrivals using Go and C++."
+  },
+  {
+    "name": "Srinivas Kilaru",
+    "city": "Chennai",
+    "experience": "2 years",
+    "skills": [
+      "Go",
+      "REST",
+      "React",
+      "Java"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "male",
+    "summary": "Built an inventory tool for independent retailers using Go and REST."
+  },
+  {
+    "name": "Sushma Gottipati",
+    "city": "Delhi",
+    "experience": "3 years",
+    "skills": [
+      "Go",
+      "TypeScript",
+      "Python",
+      "SQL"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built a course planner for university students using Go and TypeScript."
+  },
+  {
+    "name": "Mahesh Chaganti",
+    "city": "Hyderabad",
+    "experience": "1 year",
+    "skills": [
+      "C++",
+      "TypeScript",
+      "Java",
+      "REST"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built a shared inbox for customer support teams using C++ and TypeScript."
+  },
+  {
+    "name": "Ramya Koneru",
+    "city": "Chennai",
+    "experience": "2 years",
+    "skills": [
+      "TypeScript",
+      "Go",
+      "SQL",
+      "REST"
+    ],
+    "education": [
+      "MCA"
+    ],
+    "gender": "female",
+    "summary": "Built a shipment tracker for local businesses using TypeScript and Go."
+  },
+  {
+    "name": "Varun Pusapati",
+    "city": "Bengaluru",
+    "experience": "4 years",
+    "skills": [
+      "TypeScript",
+      "React",
+      "REST",
+      "C++"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built an expense review tool for finance teams using TypeScript and React."
+  },
+  {
+    "name": "Lasya Jonnala",
+    "city": "Bengaluru",
+    "experience": "1 year",
+    "skills": [
+      "TypeScript",
+      "REST",
+      "Go",
+      "React"
+    ],
+    "education": [
+      "BTech Computer Science"
+    ],
+    "gender": "female",
+    "summary": "Built an event check-in system for conference organizers using TypeScript and REST."
+  },
+  {
+    "name": "Kavya Chintala",
+    "city": "Pune",
+    "experience": "2 years",
+    "skills": [
+      "Java",
+      "React",
+      "REST",
+      "Python"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "female",
+    "summary": "Built a room reservation service for shared workspaces using Java and React."
+  },
+  {
+    "name": "Raviteja Gunda",
+    "city": "Chennai",
+    "experience": "3 years",
+    "skills": [
+      "Java",
+      "SQL",
+      "Go",
+      "TypeScript"
+    ],
+    "education": [
+      "BSc Information Technology"
+    ],
+    "gender": "male",
+    "summary": "Built an energy usage dashboard for building managers using Java and SQL."
+  }
+]

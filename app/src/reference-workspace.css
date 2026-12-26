@@ -1,0 +1,701 @@
+/* Paper files and the decision desk share one baseline with the navigation rail. */
+.desk,
+.ja-page,
+.ja-help-panel {
+  --sheet: #fcfcfa;
+  --desk: #d4d3cc;
+  --rule: #deddd6;
+}
+.desk-portrait.neutral-portrait {
+  background: radial-gradient(ellipse at 50% 40%, #f7f6f2, #dfded8);
+  color: #434441;
+}
+.neutral-portrait svg {
+  width: 76%;
+  height: 76%;
+}
+.neutral-portrait > span {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  border-radius: 3px;
+  background: #f7f6f0;
+  color: #55564f;
+  font: 700 7px/1.1 var(--font-ui);
+  padding: 1px;
+}
+.desk .desk-panel {
+  border-color: #d6d5ce;
+  box-shadow:
+    0 1px 2px #26261c0d,
+    0 7px 16px #36362f13;
+}
+.desk .sheet-experience::after {
+  content: "";
+  display: block;
+  width: 74%;
+  height: 7px;
+  background:
+    linear-gradient(#e4e5df, #e4e5df) left top / 100% 2px no-repeat,
+    linear-gradient(#e4e5df, #e4e5df) left bottom / 76% 2px no-repeat;
+}
+.loop-host > .desk-portrait {
+  border-radius: 50%;
+  overflow: hidden;
+}
+@media (max-height: 740px), (max-width: 900px) {
+  .desk .sheet-experience::after {
+    display: none;
+  }
+}
+.reference-review .section-tools,
+.reference-offers .section-tools,
+.seat-heading,
+.offer-strip > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+.section-tools button,
+.section-tools span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 12px var(--font-ui);
+}
+.file-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 0 15px;
+  border-bottom: 1px dashed var(--rule);
+}
+.file-ribbon > span,
+.review-chip {
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
+  background: #ecebe5;
+  padding: 3px 7px;
+  border-radius: 15px;
+}
+.file-steps,
+.offer-trail {
+  display: flex;
+  align-items: center;
+}
+.file-steps {
+  flex: 1;
+  margin-left: 6px;
+  min-width: 0;
+}
+.file-steps small,
+.offer-trail span {
+  position: relative;
+  flex: 1;
+  padding-top: 12px;
+  border-top: 1px solid #ccc;
+  text-align: center;
+  font-size: 9px;
+  color: #707169;
+}
+.file-steps small::before,
+.offer-trail span::before {
+  content: "";
+  position: absolute;
+  border: 1px solid #bdbdb6;
+  background: white;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  left: 50%;
+  top: 0;
+  translate: -50% -50%;
+}
+.file-steps .reached,
+.offer-trail .reached {
+  border-color: #37383a;
+  color: var(--ink);
+}
+.file-steps .reached::before,
+.offer-trail .reached::before {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.reference-review .review-paper {
+  display: flex;
+  flex-direction: column;
+  padding: 0 clamp(12px, 1.45vw, 23px) 13px;
+}
+.reference-review .person-heading {
+  border: 0;
+}
+.reference-review .section-tools h3 {
+  margin: 12px 0;
+}
+.panel-matrix {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: clamp(10px, 0.82vw, 14px);
+}
+.panel-matrix th,
+.panel-matrix td {
+  padding: clamp(4px, 1.1vh, 14px) 2px;
+  text-align: center;
+  font-weight: 500;
+  border-bottom: 1px solid var(--rule);
+}
+.panel-matrix tr > :first-child {
+  text-align: left;
+  width: 25%;
+  overflow-wrap: anywhere;
+}
+.panel-matrix thead th {
+  vertical-align: bottom;
+}
+.panel-matrix thead .desk-portrait {
+  width: 26px;
+  height: 28px;
+  border-radius: 50%;
+}
+@media (max-width: 900px), (max-height: 620px) {
+  .panel-matrix thead .desk-portrait {
+    width: 18px;
+    height: 18px;
+  }
+}
+.panel-matrix thead b,
+.panel-matrix small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-matrix small,
+.assigned-panel small {
+  font-size: 10px;
+  color: var(--soft-ink);
+}
+.reviewer-seal,
+.assigned-panel i {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eae9e2;
+  color: #424542;
+  width: 26px;
+  height: 26px;
+  font-weight: bold;
+  font-style: normal;
+}
+.vote-dot {
+  display: inline-block;
+  border: 1.5px solid #7d9788;
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  vertical-align: middle;
+}
+.vote-dot.pending {
+  background: #dbddd6;
+  border: 0;
+  width: 4px;
+  height: 4px;
+}
+.vote-dot.yes {
+  background: #4a7b65;
+}
+.vote-dot.lean {
+  background: #dfede5;
+}
+.vote-dot.no {
+  background: #f2dad9;
+  border-color: #aa5457;
+}
+.panel-matrix tfoot :is(th, td) {
+  border-bottom: 0;
+}
+.panel-matrix tfoot small {
+  margin-top: 5px;
+}
+.queue-dots {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  flex: none;
+}
+.queue-dots .vote-dot {
+  width: 4px;
+  height: 4px;
+}
+.file-notes {
+  flex: 1;
+  min-height: 40px;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 5px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #f6f5ef 0 22px,
+    #ddded4 22px 23px
+  );
+  padding: 4px 10px 5px 20px;
+  border-left: 2px solid #c68887;
+}
+.file-notes p {
+  font-size: 12px;
+  line-height: 23px;
+  color: var(--ink);
+}
+.recommendation > span:first-child,
+.band-labels,
+.offer-strip small {
+  font-size: 12px;
+  color: var(--soft-ink);
+}
+.reference-review .recommendation .display-number {
+  font-size: clamp(45px, 6.8vh, 76px);
+}
+.vote-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(
+    transparent 48%,
+    #deded7 48% 52%,
+    transparent 52%
+  );
+  width: 100%;
+  height: 31px;
+}
+.vote-rail .vote-dot {
+  height: 14px;
+  width: 14px;
+  border: 1px solid #bcc3b9;
+}
+.rating-lines {
+  padding-block: 12px;
+  border-block: 1px dashed var(--rule);
+  width: 100%;
+}
+.rating-lines > div {
+  display: grid;
+  grid-template-columns: 1fr minmax(25px, 30%) 24px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.rating-lines meter {
+  width: 100%;
+  height: 9px;
+  accent-color: #4a7b65;
+}
+.rating-lines meter::-webkit-meter-optimum-value {
+  background: #507965;
+}
+.assigned-panel {
+  width: 100%;
+}
+.assigned-panel h3 {
+  margin: 5px 0;
+}
+.assigned-panel p {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  margin: 4px 0;
+}
+.assigned-panel small {
+  margin-left: auto;
+}
+.assigned-panel i {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.recommendation .danger-link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.reference-offers .hiring-plan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.reference-offers .offer-heading {
+  border-bottom: 1px dashed var(--rule);
+}
+.reference-offers .department-grid {
+  align-content: start;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.seat-heading small,
+.band-labels small {
+  font-size: 10px;
+  color: var(--soft-ink);
+}
+.reference-offers .seat-row {
+  gap: clamp(6px, 0.8vw, 16px);
+}
+.seat-row button[data-stage="Offer"] .desk-portrait {
+  border: 2px dashed #787a71;
+}
+.seat-row button[data-stage="Hired"] .desk-portrait {
+  border: 3px solid #507965;
+}
+.empty-seat i {
+  display: block;
+  background: #e8e7df;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  box-shadow: inset 0 1px 3px #4443;
+}
+.offer-strip {
+  border-top: 1px dashed var(--rule);
+  padding: 10px 16px;
+}
+.offer-strip nav,
+.accept-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.offer-strip nav {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.offer-strip nav > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px var(--font-ui);
+  border-radius: 15px;
+  background: #ebeae4;
+  padding: 3px 7px;
+}
+.offer-strip nav > button[aria-pressed="true"] {
+  color: white;
+  background: #2c2d32;
+}
+.offer-strip .desk-portrait {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.offer-trail {
+  width: 100%;
+  margin: 18px 0 8px;
+}
+.offer-trail span {
+  padding-top: 11px;
+  font-size: 10px;
+}
+.offer-trail span::before {
+  width: 10px;
+  height: 10px;
+}
+.salary-figure {
+  font: 900 clamp(24px, 2.5vw, 40px)/1.1 var(--font-number);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.offer-pay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px;
+  gap: 6px 12px;
+}
+.offer-pay .field-label,
+.offer-pay input {
+  min-width: 0;
+  width: 100%;
+}
+.offer-pay output {
+  grid-column: 1 / -1;
+  font: 650 14px var(--font-ui);
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.salary-band {
+  position: relative;
+  flex-shrink: 0;
+  height: 5px;
+  width: 100%;
+  margin-top: 12px;
+  background: #e6e6df;
+  border-radius: 9px;
+}
+.salary-band i {
+  position: absolute;
+  inset: 0 13%;
+  background: #a2b8a9;
+  border-radius: 5px;
+}
+.salary-band b {
+  position: absolute;
+  height: 18px;
+  width: 6px;
+  top: -6px;
+  background: #333;
+  border: 1px solid white;
+}
+.band-labels,
+.approval-line {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+.approval-line {
+  align-items: center;
+  background: #f1f1e9;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+}
+.approval-line b {
+  color: var(--green);
+}
+.reference-offers .facts {
+  padding-block: 12px;
+}
+.reference-offers .accept-row > button:first-child {
+  background: #497b63;
+  flex: 1;
+}
+.reference-offers .accept-row button {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .reference-offers .offer-detail .panel-actions {
+    display: grid;
+  }
+  .reference-offers .panel-actions button {
+    min-height: 44px;
+  }
+}
+@media (min-width: 901px) and (min-height: 621px) {
+  .desk-main:has(:is(.reference-review, .reference-offers, .loop-desk)) {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: clamp(10px, 2.5vh, 24px);
+  }
+  .desk-main:has(:is(.reference-review, .reference-offers, .loop-desk))
+    > .desk-view {
+    flex: 1;
+    min-height: 0;
+  }
+  .desk-view :is(.reference-review, .reference-offers, .loop-desk) {
+    height: 100%;
+    min-height: 0;
+  }
+  .reference-review {
+    grid-template-columns: minmax(165px, 1fr) minmax(280px, 2.42fr) minmax(
+        190px,
+        1.08fr
+      );
+  }
+  .reference-review .person-index {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .reference-review .index-list {
+    overflow: auto;
+    min-height: 0;
+  }
+  .reference-review .person-index .desk-pager {
+    margin-top: auto;
+  }
+  .reference-review .review-paper,
+  .reference-review .decision-panel,
+  .reference-offers .offer-detail {
+    overflow: auto;
+    min-height: 0;
+  }
+  .reference-offers .offer-detail {
+    gap: clamp(4px, 1vh, 11px);
+  }
+  .reference-offers {
+    grid-template-columns: minmax(0, 2.36fr) minmax(230px, 1fr);
+  }
+  .desk .candidate-sheet,
+  .desk .empty-stack {
+    height: clamp(218px, 34vh, 345px);
+  }
+  .desk .stage-column .under-sheet {
+    transform: translate(
+        calc(var(--depth) * -0.45px),
+        calc(var(--depth) * 3.5px)
+      )
+      rotate(calc(var(--depth) * 0.22deg));
+  }
+  .desk .stack-foot {
+    margin-top: 32px;
+  }
+  .desk .board-footer {
+    margin-top: clamp(14px, 3.6vh, 43px);
+  }
+  .desk .loop-planner .loop-header {
+    padding: clamp(12px, 1.45vw, 22px);
+  }
+}
+@media (max-width: 900px), (max-height: 620px) {
+  .reference-review .file-ribbon {
+    padding: 6px 0;
+  }
+  .file-ribbon > span {
+    display: none;
+  }
+  .reference-review .review-paper {
+    padding: 0 10px 5px;
+  }
+  .reference-review .section-tools h3 {
+    margin: 4px 0;
+    font-size: 12px;
+  }
+  .reference-review .panel-matrix :is(th, td) {
+    padding: 3px 2px;
+    font-size: 10px;
+  }
+  .reference-review .panel-matrix small,
+  .reference-review .reviewer-seal {
+    display: none;
+  }
+  .reference-review .file-notes {
+    max-height: 54px;
+    min-height: 20px;
+  }
+  .recommendation .assigned-panel {
+    display: none;
+  }
+  .recommendation .vote-rail {
+    height: 14px;
+  }
+  .reference-review .rating-lines {
+    padding-block: 4px;
+  }
+  .rating-lines > div {
+    padding: 1px 0;
+  }
+  .reference-offers .offer-detail {
+    gap: 4px;
+  }
+  .reference-offers .facts {
+    padding-block: 3px;
+  }
+  .reference-offers .offer-trail {
+    margin: 7px 0 4px;
+  }
+  .reference-offers .offer-strip {
+    padding: 4px 8px;
+  }
+  .reference-offers .offer-strip nav {
+    margin-top: 2px;
+  }
+  .reference-offers .department-grid {
+    max-height: 30vh;
+  }
+}
+@media (max-height: 520px) and (min-width: 661px) {
+  .reference-review .review-paper {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: 10px;
+  }
+  .reference-review .matrix-wrap {
+    grid-row: 1 / span 5;
+    grid-column: 2;
+  }
+  .reference-review .file-notes {
+    grid-column: 1;
+  }
+}
+@media (max-width: 900px), (max-height: 620px) {
+  .desk-main:has(.reference-review, .reference-offers) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    box-sizing: border-box;
+  }
+  .desk-main:has(.reference-review, .reference-offers) .desk-view {
+    flex: 1;
+    min-height: 0;
+  }
+  .compact-pane-tabs:is(
+    [aria-label="Debrief panels"],
+    [aria-label="Offers panels"]
+  ) {
+    display: flex;
+    gap: 4px;
+    margin: 4px 0;
+  }
+  .compact-pane-tabs:is(
+      [aria-label="Debrief panels"],
+      [aria-label="Offers panels"]
+    )
+    button {
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+  .compact-pane-tabs:is(
+      [aria-label="Debrief panels"],
+      [aria-label="Offers panels"]
+    )
+    [aria-pressed="true"] {
+    background: var(--sheet);
+  }
+  .desk-view .reference-review,
+  .desk-view .reference-offers {
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reference-review {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .reference-review .person-index {
+    grid-column: 1;
+  }
+  .desk-view[data-pane="main"] .reference-review .recommendation,
+  .desk-view[data-pane="details"] .reference-review .review-paper,
+  .desk-view[data-pane="main"] .reference-offers .offer-detail,
+  .desk-view[data-pane="details"] .reference-offers .hiring-plan {
+    display: none;
+  }
+  .reference-review .review-paper,
+  .reference-review .recommendation,
+  .reference-offers .offer-detail,
+  .reference-offers .hiring-plan {
+    min-height: 0;
+    overflow: auto;
+    align-self: stretch;
+  }
+  .reference-review .review-paper .file-notes {
+    min-height: 24px;
+  }
+  .reference-offers .hiring-plan {
+    height: 100%;
+  }
+  .reference-offers .department-grid {
+    max-height: none;
+  }
+  .reference-review .recommendation h2,
+  .reference-review .recommendation .display-number {
+    font-size: 28px;
+  }
+}

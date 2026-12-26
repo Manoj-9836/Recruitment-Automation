@@ -1,3 +1,5 @@
+> **Superseded.** Use [the release and access instructions](RELEASE.md). The historical examples below predate the authenticated admin bootstrap, server-only mail profile and single-use setup links. Do not use the old credential examples or run the legacy SQL.
+
 # Authorization & Candidate Portal - Complete Setup Guide
 
 ## 🎯 Feature Overview
